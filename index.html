@@ -229,6 +229,20 @@
   /* nav */
   nav button{padding:7px 2px 6px;font-weight:700}
   nav button.on{font-weight:900}
+
+  @media (max-width:400px){
+    header{padding:8px 12px}
+    .po-logo{width:32px;height:32px}
+    header h1{font-size:15.5px}
+    header .sub{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+    .po-balance{font-size:14.5px}
+    .po-income{font-size:10.5px}
+    .po-meta{font-size:10px}
+    main{padding:12px 12px 20px}
+    #toolbar{padding:7px 10px}
+    nav{margin:0 8px calc(8px + env(safe-area-inset-bottom))}
+    nav button{font-size:9.5px}
+  }
 </style>
 </head>
 <body>
@@ -1181,17 +1195,17 @@ function drawMap(t){
   for(let i=0;i<5;i++){
     const r=ROUTES[[5,6,7,8,9][i]];
     const a=proj(...CITY_XY[r.from]),b=proj(...CITY_XY[r.to]);
-    const p=((t*.02*(i+1))%1);
+    const p=((t*.02*(i+1)+i*.23)%1);
     const x=a[0]+(b[0]-a[0])*p,y=a[1]+(b[1]-a[1])*p;
     ctx.save();ctx.translate(x,y);
     ctx.fillStyle='#fff';ctx.strokeStyle='#dc2626';ctx.lineWidth=1.6;
     ctx.beginPath();ctx.roundRect(-11,-6,22,11,3);ctx.fill();ctx.stroke();
     ctx.fillStyle='#fecaca';ctx.fillRect(-8,-4,16,4);
     ctx.restore();
-    ctx.font='700 9px system-ui,sans-serif';ctx.textAlign='center';
+    ctx.font='700 8.5px system-ui,sans-serif';ctx.textAlign='center';
     ctx.lineWidth=3;ctx.strokeStyle='rgba(255,255,255,.9)';
     const rn=['RudiTrans','SariLogistik','BimoPO','DewiCargo','AgusFleet'][i];
-    ctx.strokeText(rn,x,y-11);ctx.fillStyle='#7f1d1d';ctx.fillText(rn,x,y-11);
+    ctx.strokeText(rn,x,y+16);ctx.fillStyle='#7f1d1d';ctx.fillText(rn,x,y+16);
   }
   if(!S.vehicles.length){
     ctx.font='800 13px system-ui,sans-serif';ctx.textAlign='center';
