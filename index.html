@@ -367,7 +367,7 @@
       <div id="ksub-medsos" style="display:none"><h2>Medsos &amp; Riwayat</h2><div id="medsos"></div><div id="history"></div></div>
       <div id="ksub-kemajuan" style="display:none">
       <h2>Ekspansi Wilayah</h2><div id="ekspansi"></div>
-      <h2 style="margin-top:16px">Pencapaian</h2><div id="achieve"></div></div>
+      <h2>Misi Harian & Kontrak</h2><div id="missions"></div><h2 style="margin-top:16px">Pencapaian</h2><div id="achieve"></div></div>
       <button class="reset" id="reset">Ulang perusahaan dari awal</button>
     </section>
   </main>
@@ -532,7 +532,9 @@ function tripProfit(v){
   const m=MODELS[v.model],r=ROUTES[v.route];
   const poolBonus=(S.pools&&((S.pools.includes(r.from)?0.25:0)+(S.pools.includes(r.to)?0.25:0)))||0;
   const demand=Math.min(1.9,(r.demand/100)*(1+lvl('ads')*.12+poolBonus));
-  return r.fare*m.seats*m.mult*demand*(1+lvl('fuel')*.08)*(1+lvl('app')*.15+(v.cabin||0)*.1)*eventMult*(Date.now()<S.boostUntil?2:1)*(1+(S.stars||0)*.25)*((v.condition??100)<=5?0:1);
+  const hour=Math.floor((S.minutes%1440)/60);
+  const peak=(hour>=6&&hour<=9)||(hour>=16&&hour<=19)?1.25:hour>=23||hour<=4?.7:1;
+  return r.fare*m.seats*m.mult*demand*peak*(1+lvl('fuel')*.08)*(1+lvl('app')*.15+(v.cabin||0)*.1)*eventMult*(Date.now()<S.boostUntil?2:1)*(1+(S.stars||0)*.25)*((v.condition??100)<=5?0:1);
 }
 const incomePerMin=()=>S.vehicles.reduce((a,v)=>a+tripProfit(v)/tripSeconds(v)*60,0);
 // Offline maks 2 jam
@@ -835,6 +837,7 @@ function renderToko(){
    {id:'coinpack',ico:'🎁',name:'Paket Koin Gratis',desc:'Klaim 1 koin tiap hari game berganti.',price:0},
    {id:'service',ico:'🛠️',name:'Servis Instan Semua',desc:'Pulihkan kondisi semua armada ke 100%.',price:2},
    {id:'megaphone',ico:'📣',name:'Megafon Dunia',desc:'Kirim pesan ke chat dunia di menu Online.',price:1},
+   {id:'insurance',ico:'🛡️',name:'Asuransi Armada',desc:'Kondisi armada turun 50% lebih lambat selamanya.',price:4},
   ];
   el('toko').innerHTML=items.map(it=>`<div class="card"><div class="row">
     <div><div class="name">${it.ico} ${it.name}</div><div class="desc">${it.desc}</div>
@@ -847,6 +850,7 @@ function renderToko(){
     if(it.id==='boost'){S.boostUntil=Date.now()+600000;toast('⚡ Boost 2x aktif 10 menit!');}
     if(it.id==='cash'){const g=Math.max(2000000,incomePerMin()*30);S.money+=g;logHist('Suntikan modal '+fmt(g));toast('💸 +'+fmt(g));}
     if(it.id==='service'){S.vehicles.forEach(v=>v.condition=100);toast('🛠️ Semua armada kembali prima');}
+    if(it.id==='insurance'){S.insurance=true;S.owned.push('🛡️ Asuransi Armada');toast('🛡️ Asuransi aktif');}
     if(it.id==='megaphone'){S.owned.push('📣 Megafon Dunia x1');toast('📣 Megafon masuk inventaris');}
     if(it.id==='coinpack'){const day=1+Math.floor(S.minutes/1440);
       if(S.claimed['daily'+day]){toast('Sudah diklaim hari ini');S.coins+=it.price;return;}
@@ -927,7 +931,37 @@ function bindKantor(){
     toast('Tampilan: '+(S.settings.theme==='dark'?'Gelap 🌙':S.settings.theme==='light'?'Terang ☀️':'Otomatis 🌓'));};
   const pn=el('poName');if(pn)pn.textContent=S.poName;
 }
-function renderKantorExtra(){
+
+function todayKey(){return new Date().toISOString().slice(0,10);}
+function renderMissions(){
+  if(!S.missions||S.missions.day!==todayKey()){
+    S.missions={day:todayKey(),baseTrips:S.trips,basePass:S.passengers||0,claimed:{},
+      contractRoute:Math.floor(Math.random()*Math.min(10,ROUTES.length)),contractBase:S.trips};
+  }
+  const m=S.missions;
+  const list=[
+    {id:'trips',name:'Selesaikan 10 trip hari ini',cur:Math.min(10,S.trips-m.baseTrips),goal:10,reward:'2 koin',coins:2},
+    {id:'pass',name:'Angkut 50 penumpang hari ini',cur:Math.min(50,(S.passengers||0)-m.basePass),goal:50,reward:'3 koin',coins:3},
+    {id:'contract',name:'Kontrak khusus: 5 trip di trayek '+ROUTES[m.contractRoute].from+' → '+ROUTES[m.contractRoute].to,
+     cur:Math.min(5,S.trips-m.contractBase),goal:5,reward:fmt(5000000),money:5000000},
+  ];
+  el('missions').innerHTML=list.map(x=>`
+    <div class="card" style="padding:11px 13px"><div class="row"><div style="flex:1">
+      <div class="name" style="font-size:13.5px">${m.claimed[x.id]?'✅':'🎯'} ${x.name}</div>
+      <div class="bar" style="margin-top:7px"><i style="width:${Math.round(x.cur/x.goal*100)}%"></i></div>
+      <div class="meta" style="margin-top:5px">${x.cur}/${x.goal} · hadiah ${x.reward}</div></div>
+      <button class="buy" data-mission="${x.id}" ${x.cur<x.goal||m.claimed[x.id]?'disabled':''}>
+        ${m.claimed[x.id]?'Selesai':'Klaim'}</button></div></div>`).join('');
+  el('missions').querySelectorAll('[data-mission]').forEach(b=>b.onclick=()=>{
+    const x=list.find(y=>y.id===b.dataset.mission);
+    if(!x||x.cur<x.goal||m.claimed[x.id])return;
+    m.claimed[x.id]=true;
+    if(x.coins)S.coins+=x.coins;if(x.money)S.money+=x.money;
+    sfx.achieve();logHist('Misi selesai: '+x.name);
+    save();refreshAll();toast('🎯 Hadiah misi diklaim: '+x.reward);});
+}
+
+function renderKantorExtra(){renderMissions();
   const lvlNow=regionLevel(),next=REGION_DEFS[lvlNow+1];
   el('ekspansi').innerHTML=REGION_DEFS.map((d,i)=>`
     <div class="card" style="padding:10px 12px;${i===lvlNow+1?'border:2px solid #111827':''}">
@@ -1235,7 +1269,7 @@ function drawMap(t){
     const big=MODELS[v.model].seats>=4;
     ctx.save();ctx.translate(x,y);
     ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(1,7,big?13:9,3.4,0,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#00a651';
+    ctx.fillStyle=v.color||'#00a651';
     const w=big?26:18,h=big?13:11;
     ctx.beginPath();ctx.roundRect(-w/2,-h/2,w,h,4);ctx.fill();
     ctx.fillStyle='#bfe8ff';ctx.fillRect(-w/2+3,-h/2+2,w-6,4);
@@ -1301,7 +1335,7 @@ function animate(){
       if(S.trips%25===0){S.coins+=1;toast('🪙 Bonus +1 koin dari '+S.trips+' trip!');}
       v.passengers=Math.max(1,Math.round(MODELS[v.model].seats*(.5+Math.random()*.5)));
       v.odometer=(v.odometer||0)+ROUTES[v.route].km;
-      v.condition=Math.max(0,(v.condition??100)-Math.random()*2.2);
+      v.condition=Math.max(0,(v.condition??100)-Math.random()*2.2*(S.insurance?.5:1));
       if(i===0)toast('✅ Trip selesai +'+fmt(tripProfit(v)));
     }
   });
