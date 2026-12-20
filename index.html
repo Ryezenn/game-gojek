@@ -230,6 +230,38 @@
   nav button{padding:7px 2px 6px;font-weight:700}
   nav button.on{font-weight:900}
 
+
+  /* ===== Mode gelap ===== */
+  body.dark{--ink:#f3f4f6;--grey:#9ca3af;--line:#2b2f36;--chip:#22262e;--green:#4ade80;--mint:#123524;background:#050607;color:#f3f4f6}
+  body.dark #app{background:#0b0d10;box-shadow:0 0 60px rgba(0,0,0,.8)}
+  body.dark header,body.dark #toolbar,body.dark main{background:#0b0d10}
+  body.dark header{border-bottom-color:var(--line);color:#f3f4f6}
+  body.dark .po-logo{background:#f3f4f6;color:#111827}
+  body.dark .po-coin{background:#2a2110;border-color:#5c4a12;color:#fcd34d}
+  body.dark .card{background:#14171c;border-color:var(--line)}
+  body.dark .buy{background:#f3f4f6;color:#111827}
+  body.dark .buy.ghost{background:#14171c;color:#f3f4f6;border-color:var(--line)}
+  body.dark .buy:disabled{background:#22262e;color:#6b7280}
+  body.dark .subtabs{background:#171b21}
+  body.dark .subtabs button{background:transparent;color:var(--grey)}
+  body.dark .subtabs button.on{background:#f3f4f6;color:#111827;box-shadow:none}
+  body.dark #regions button{background:#14171c;border-color:var(--line);color:var(--grey)}
+  body.dark #regions button.on{background:#f3f4f6;color:#111827}
+  body.dark #speed{background:#f3f4f6;color:#111827}
+  body.dark #zoom button,body.dark #full{background:#14171c;color:#f3f4f6;border-color:var(--line)}
+  body.dark #scale{color:#93c5fd}
+  body.dark .bar{background:#22262e}
+  body.dark .spec-chips span{color:#d1d5db}
+  body.dark .vehicle-art{background:#14171c;border-bottom-color:var(--line)}
+  body.dark nav{background:#14171c;border-color:var(--line);box-shadow:0 6px 22px rgba(0,0,0,.5)}
+  body.dark nav button{color:#6b7280}
+  body.dark nav button.on{color:#f3f4f6;background:#22262e}
+  body.dark #sheet,body.dark .modal-card{background:#14171c;color:#f3f4f6}
+  body.dark #toast{background:#f3f4f6;color:#111827}
+  body.dark input,body.dark select{background:#0b0d10;color:#f3f4f6;border-color:var(--line)!important}
+  body.dark input:focus,body.dark select:focus{border-color:#f3f4f6!important}
+  body.dark .reset{color:#6b7280}
+
   @media (max-width:400px){
     header{padding:8px 12px}
     .po-logo{width:32px;height:32px}
@@ -429,12 +461,17 @@ const ASEAN_ROUTES=[
  {from:'Kuala Lumpur',to:'Bangkok',km:1200,fare:450000,demand:70},
 ];
 const SAVE_KEY='ojol-empire-3d-v2';
-let S={money:5000000,vehicles:[],levels:{},trips:0,minutes:360,speed:1,last:Date.now(),coins:0,claimed:{},history:[],region:0,boostUntil:0,followers:120,pools:[],debt:0,loanCount:0,stars:0,ipo:0,passengers:0,poName:'Ojol Empire',hq:'Jakarta',owned:[],gachaPity:0,settings:{sound:true,music:true,lang:'id'},chat:[]};
+let S={money:5000000,vehicles:[],levels:{},trips:0,minutes:360,speed:1,last:Date.now(),coins:0,claimed:{},history:[],region:0,boostUntil:0,followers:120,pools:[],debt:0,loanCount:0,stars:0,ipo:0,passengers:0,poName:'Ojol Empire',hq:'Jakarta',owned:[],gachaPity:0,settings:{sound:true,music:true,lang:'id',theme:'auto'},chat:[]};
 UPGRADES.forEach(u=>S.levels[u.id]=0);
 try{const raw=localStorage.getItem(SAVE_KEY);
   if(raw){const d=JSON.parse(raw);Object.assign(S,d);S.levels=Object.assign({},S.levels,d.levels);}
 }catch(e){}
-S.pools=S.pools||[];S.stars=S.stars||0;S.ipo=S.ipo||0;S.passengers=S.passengers||0;S.poName=S.poName||'Ojol Empire';S.hq=S.hq||'Jakarta';S.owned=S.owned||[];S.settings=S.settings||{sound:true,music:true,lang:'id'};S.chat=S.chat||[];S.coins=S.coins||0;S.claimed=S.claimed||{};S.history=S.history||[];S.followers=S.followers||120;
+S.pools=S.pools||[];S.stars=S.stars||0;S.ipo=S.ipo||0;S.passengers=S.passengers||0;S.poName=S.poName||'Ojol Empire';S.hq=S.hq||'Jakarta';S.owned=S.owned||[];S.settings=Object.assign({sound:true,music:true,lang:'id',theme:'auto'},S.settings||{});S.chat=S.chat||[];S.coins=S.coins||0;S.claimed=S.claimed||{};S.history=S.history||[];S.followers=S.followers||120;
+
+const darkQuery=window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(){const dark=S.settings.theme==='dark'||(S.settings.theme==='auto'&&darkQuery.matches);
+  document.body.classList.toggle('dark',dark);}
+if(darkQuery.addEventListener)darkQuery.addEventListener('change',applyTheme);
 
 const REGION_DEFS=[
  {name:'Jawa',cost:0,routes:[]},
@@ -746,8 +783,8 @@ function chooseRoute(vi){
 }
 el('modal').addEventListener('click',e=>{if(e.target===el('modal'))el('modal').classList.remove('on');});
 el('reset').onclick=()=>{if(confirm('Ulang perusahaan dari awal?')){
-  S={money:5000000,vehicles:[],levels:{},trips:0,minutes:360,speed:1,last:Date.now(),coins:0,claimed:{},history:[],region:0,boostUntil:0,followers:120,pools:[],debt:0,loanCount:0,stars:0,ipo:0,passengers:0,poName:'Ojol Empire',hq:'Jakarta',owned:[],gachaPity:0,settings:{sound:true,music:true,lang:'id'},chat:[]};
-  UPGRADES.forEach(u=>S.levels[u.id]=0);save();refreshAll();syncScene();
+  S={money:5000000,vehicles:[],levels:{},trips:0,minutes:360,speed:1,last:Date.now(),coins:0,claimed:{},history:[],region:0,boostUntil:0,followers:120,pools:[],debt:0,loanCount:0,stars:0,ipo:0,passengers:0,poName:'Ojol Empire',hq:'Jakarta',owned:[],gachaPity:0,settings:{sound:true,music:true,lang:'id',theme:'auto'},chat:[]};
+  UPGRADES.forEach(u=>S.levels[u.id]=0);applyTheme();save();refreshAll();syncScene();
   toast('Perusahaan baru dimulai!');}};
 
 const DAYS=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
@@ -884,6 +921,10 @@ function bindKantor(){
   const sm=el('setMusic');if(sm)sm.onclick=()=>{S.settings.music=!S.settings.music;save();refreshAll();if(S.settings.music)startMusic();};
   const sl=el('setLang');if(sl)sl.onclick=()=>{S.settings.lang=S.settings.lang==='id'?'en':'id';save();refreshAll();
     toast(S.settings.lang==='id'?'Bahasa: Indonesia':'Language: English (antarmuka tetap Indonesia)');};
+  const st=el('setTheme');if(st)st.onclick=()=>{const order=['auto','dark','light'];
+    S.settings.theme=order[(order.indexOf(S.settings.theme)+1)%order.length];
+    applyTheme();save();refreshAll();
+    toast('Tampilan: '+(S.settings.theme==='dark'?'Gelap 🌙':S.settings.theme==='light'?'Terang ☀️':'Otomatis 🌓'));};
   const pn=el('poName');if(pn)pn.textContent=S.poName;
 }
 function renderKantorExtra(){
@@ -1035,6 +1076,7 @@ function renderTrayekExtra(){
       <button class="buy ghost" id="setSound">🔊 Suara: ${S.settings.sound?'Nyala':'Mati'}</button>
       <button class="buy ghost" id="setMusic">🎵 Musik: ${S.settings.music?'Nyala':'Mati'}</button>
       <button class="buy ghost" id="setLang">🌐 Bahasa: ${S.settings.lang==='id'?'Indonesia':'English'}</button>
+      <button class="buy ghost" id="setTheme">${S.settings.theme==='dark'?'🌙':S.settings.theme==='light'?'☀️':'🌓'} Tampilan: ${S.settings.theme==='dark'?'Gelap':S.settings.theme==='light'?'Terang':'Otomatis'}</button>
     </div><div class="desc" style="margin-top:7px">Progres tersimpan otomatis di perangkat ini.</div></div>
     <p class="hint">Langkah berikutnya: ${S.vehicles.length<slots()?'beli armada di Showroom atau lapak bekas.':'bangun pool atau kantor cabang untuk menambah slot.'}</p>`;
 }
@@ -1127,26 +1169,27 @@ const branchCities=['Jakarta','Bandung','Surabaya','Semarang','Makassar','Denpas
 function proj(x,y){return [MW/2+(x-.5)*MW*.94*zoom+panX, MH/2+(y-.48)*MH*1.25*zoom+panY];}
 function syncScene(){/* kantor cabang digambar ulang tiap frame dari level */}
 function drawMap(t){
-  ctx.fillStyle='#d7e3ea';ctx.fillRect(0,0,MW,MH);
+  const dark=document.body.classList.contains('dark');
+  ctx.fillStyle=dark?'#0e1a24':'#d7e3ea';ctx.fillRect(0,0,MW,MH);
   // daratan putih/abu muda
   ISLANDS2D.forEach(pts=>{
     ctx.beginPath();
     pts.forEach((p,i)=>{const [x,y]=proj(p[0],p[1]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
     ctx.closePath();
-    ctx.fillStyle='#f2f2ee';ctx.fill();
-    ctx.strokeStyle='#c3cbc4';ctx.lineWidth=1.4;ctx.stroke();
+    ctx.fillStyle=dark?'#232a31':'#f2f2ee';ctx.fill();
+    ctx.strokeStyle=dark?'#3a454f':'#c3cbc4';ctx.lineWidth=1.4;ctx.stroke();
   });
   // label laut & pulau
-  ctx.textAlign='center';ctx.fillStyle='rgba(100,130,150,.65)';
+  ctx.textAlign='center';ctx.fillStyle=dark?'rgba(147,197,253,.55)':'rgba(100,130,150,.65)';
   ctx.font='800 12px system-ui,sans-serif';
   let p=proj(.36,.56);ctx.fillText('L A U T   J A W A',p[0],p[1]);
   p=proj(.34,.88);ctx.fillText('SAMUDRA HINDIA',p[0],p[1]);
   p=proj(.88,.62);ctx.fillText('LAUT BANDA',p[0],p[1]);
-  ctx.fillStyle='rgba(90,120,100,.8)';ctx.font='800 11px system-ui,sans-serif';
+  ctx.fillStyle=dark?'rgba(163,190,170,.75)':'rgba(90,120,100,.8)';ctx.font='800 11px system-ui,sans-serif';
   [['SUMATRA',.10,.44],['KALIMANTAN',.41,.20],['JAWA',.36,.79],['SULAWESI',.72,.61],['PAPUA',.91,.55]]
     .forEach(([n,x,y])=>{const q=proj(x,y);ctx.fillText(n,q[0],q[1]);});
   // jaringan jalan darat
-  ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=2;ctx.lineCap='round';
+  ctx.strokeStyle=dark?'rgba(255,255,255,.22)':'rgba(255,255,255,.85)';ctx.lineWidth=2;ctx.lineCap='round';
   const roadPairs=[['Jakarta','Bandung'],['Bandung','Yogyakarta'],['Yogyakarta','Semarang'],
     ['Semarang','Surabaya'],['Jakarta','Semarang'],['Medan','Palembang'],['Palembang','Jakarta']];
   roadPairs.forEach(([a,b])=>{const pa=proj(...CITY_XY[a]),pb=proj(...CITY_XY[b]);
@@ -1180,8 +1223,8 @@ function drawMap(t){
       Surabaya:[14,-9],Denpasar:[8,16],Palembang:[-8,-11],Medan:[-6,-11],
       Balikpapan:[0,-11],Makassar:[0,-11],Jayapura:[-8,-11],Singapura:[2,-11],
       'Kuala Lumpur':[-12,-11],Bangkok:[0,-11]}[name]||[0,-10];
-    if(showLabel){ctx.lineWidth=3.5;ctx.strokeStyle='rgba(255,255,255,.92)';
-    ctx.strokeText(name,x+off[0],y+off[1]);ctx.fillStyle='#23404f';ctx.fillText(name,x+off[0],y+off[1]);}
+    if(showLabel){ctx.lineWidth=3.5;ctx.strokeStyle=dark?'rgba(11,13,16,.92)':'rgba(255,255,255,.92)';
+    ctx.strokeText(name,x+off[0],y+off[1]);ctx.fillStyle=dark?'#e5e7eb':'#23404f';ctx.fillText(name,x+off[0],y+off[1]);}
   });
   // armada bergerak
   S.vehicles.forEach((v,i)=>{
@@ -1213,9 +1256,9 @@ function drawMap(t){
     ctx.fillStyle='#fecaca';ctx.fillRect(-8,-4,16,4);
     ctx.restore();
     ctx.font='700 8.5px system-ui,sans-serif';ctx.textAlign='center';
-    ctx.lineWidth=3;ctx.strokeStyle='rgba(255,255,255,.9)';
+    ctx.lineWidth=3;ctx.strokeStyle=dark?'rgba(11,13,16,.9)':'rgba(255,255,255,.9)';
     const rn=['RudiTrans','SariLogistik','BimoPO','DewiCargo','AgusFleet'][i];
-    ctx.strokeText(rn,x,y+16);ctx.fillStyle='#7f1d1d';ctx.fillText(rn,x,y+16);
+    ctx.strokeText(rn,x,y+16);ctx.fillStyle=dark?'#fca5a5':'#7f1d1d';ctx.fillText(rn,x,y+16);
   }
   if(!S.vehicles.length){
     ctx.font='800 13px system-ui,sans-serif';ctx.textAlign='center';
@@ -1228,7 +1271,7 @@ function drawMap(t){
 }
 
 /* ================= Loop ================= */
-refreshAll();syncScene();
+applyTheme();refreshAll();syncScene();
 const clock={last:performance.now(),elapsedTime:0,getDelta(){const n=performance.now();const d=(n-this.last)/1000;this.last=n;this.elapsedTime+=d;return d;}};
 let uiTimer=0,eventTimer=25;
 function animate(){
