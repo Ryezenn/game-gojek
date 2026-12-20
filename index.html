@@ -844,8 +844,8 @@
   var BLDG_COLORS = ["#ffd9a0","#ffb3ab","#a8ddb5","#a5c8ec","#f7e3a1","#d9c2ec","#ffc7dd","#b8e6e0"];
   var CAR_COLORS = ["#e74c3c","#3498db","#f39c12","#9b59b6","#ecf0f1","#e67e22","#1abc9c","#fd79a8"];
 
-  function laneW(){ return (W * 0.62) / 3; }
-  function roadX(){ return W * 0.19; }
+  function laneW(){ return (W * 0.44) / 3; }
+  function roadX(){ return W * 0.28; }
   function laneCenter(i){ return roadX() + laneW() * (i + 0.5); }
   function unit(){ return laneW() / 92; }
   function playerY(){ return H - Math.max(96, H * 0.24); }
@@ -990,9 +990,59 @@
     ctx.fill();
   }
 
+
+  function drawIndonesiaMap(){
+    // Laut + peta Indonesia bergaya kartun (bentuk disederhanakan)
+    var sea=ctx.createLinearGradient(0,0,0,H);
+    sea.addColorStop(0,"#aee3f5"); sea.addColorStop(1,"#6fc3e7");
+    ctx.fillStyle=sea; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle="rgba(255,255,255,.35)"; ctx.lineWidth=2;
+    for(var wy=18;wy<H;wy+=54){ctx.beginPath();
+      for(var wx=0;wx<=W;wx+=28)ctx.lineTo(wx,wy+Math.sin((wx+roadOffset*.4)/46)*4);
+      ctx.stroke();}
+    function island(pts,color){
+      ctx.beginPath();
+      pts.forEach(function(pt,i){var x=pt[0]*W,y=pt[1]*H;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+      ctx.closePath();
+      ctx.fillStyle="rgba(0,0,0,.14)";ctx.save();ctx.translate(3,5);ctx.fill();ctx.restore();
+      ctx.fillStyle=color;ctx.fill();
+      ctx.strokeStyle="rgba(46,125,50,.55)";ctx.lineWidth=2;ctx.stroke();
+    }
+    var land="#8fd694",land2="#7ccb82";
+    island([[.04,.10],[.13,.06],[.20,.14],[.23,.27],[.18,.40],[.10,.46],[.05,.34],[.03,.20]],land); // Sumatra
+    island([[.30,.08],[.46,.05],[.55,.13],[.53,.27],[.42,.34],[.31,.29],[.27,.17]],land2); // Kalimantan
+    island([[.16,.58],[.34,.54],[.52,.56],[.58,.62],[.50,.68],[.28,.68],[.17,.64]],land); // Jawa
+    island([[.62,.16],[.70,.10],[.74,.20],[.80,.14],[.84,.22],[.76,.30],[.82,.40],[.74,.46],[.68,.36],[.60,.30]],land2); // Sulawesi
+    island([[.60,.60],[.66,.58],[.68,.63],[.61,.65]],land); // Bali
+    island([[.70,.58],[.80,.55],[.88,.60],[.84,.66],[.72,.65]],land2); // Nusa Tenggara
+    island([[.86,.22],[.97,.18],[.99,.30],[.93,.42],[.85,.36],[.83,.28]],land); // Papua
+    island([[.24,.48],[.28,.47],[.29,.51],[.25,.52]],land2);
+    island([[.57,.42],[.61,.41],[.62,.45],[.58,.46]],land);
+    // Rute antar kota
+    var cities=[["Medan",.10,.20],["Jakarta",.27,.60],["Surabaya",.50,.60],
+      ["Balikpapan",.47,.22],["Makassar",.70,.40],["Denpasar",.63,.63],["Jayapura",.94,.27]];
+    ctx.strokeStyle="rgba(230,51,41,.75)";ctx.lineWidth=3;ctx.setLineDash([8,7]);
+    ctx.lineDashOffset=-roadOffset*.08;ctx.beginPath();
+    cities.forEach(function(c,i){var x=c[1]*W,y=c[2]*H;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+    ctx.stroke();ctx.setLineDash([]);
+    ctx.font="700 "+Math.max(10,W*.026)+"px system-ui,sans-serif";ctx.textAlign="center";
+    cities.forEach(function(c){
+      var x=c[1]*W,y=c[2]*H;
+      ctx.fillStyle="#e63329";ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x,y,2.2,0,Math.PI*2);ctx.fill();
+      ctx.lineWidth=3;ctx.strokeStyle="rgba(255,255,255,.85)";
+      ctx.strokeText(c[0],x,y-10);ctx.fillStyle="#14425c";ctx.fillText(c[0],x,y-10);
+    });
+    ctx.font="800 "+Math.max(11,W*.03)+"px system-ui,sans-serif";
+    ctx.fillStyle="rgba(20,66,92,.55)";
+    ctx.fillText("SUMATRA",.12*W,.50*H);ctx.fillText("KALIMANTAN",.41*W,.12*H);
+    ctx.fillText("JAWA",.36*W,.74*H);ctx.fillText("SULAWESI",.72*W,.52*H);
+    ctx.fillText("PAPUA",.92*W,.48*H);
+  }
+
   function drawBackground(){
-    var rx = roadX(), rw = W * 0.62, u = unit();
-    ctx.fillStyle = "#8fd694"; ctx.fillRect(0, 0, W, H);
+    var rx = roadX(), rw = W * 0.44, u = unit();
+    drawIndonesiaMap();
     ctx.fillStyle = "#e8e2d4";
     ctx.fillRect(rx - 16*u, 0, 16*u, H);
     ctx.fillRect(rx + rw, 0, 16*u, H);
@@ -1009,10 +1059,10 @@
       drawTree(rx - 8*u, ty + 40*u, u);
       drawTree(rx + rw + 8*u, ty + 130*u, u);
     }
-    drawBuildings("left", 0, rx - 16*u);
-    drawBuildings("right", rx + rw + 16*u, W - (rx + rw + 16*u));
+    
+    
     var grad = ctx.createLinearGradient(rx, 0, rx + rw, 0);
-    grad.addColorStop(0, "#4a5058"); grad.addColorStop(.5, "#565e68"); grad.addColorStop(1, "#454b53");
+    grad.addColorStop(0, "rgba(74,80,88,.88)"); grad.addColorStop(.5, "rgba(86,94,104,.88)"); grad.addColorStop(1, "rgba(69,75,83,.88)");
     ctx.fillStyle = grad; ctx.fillRect(rx, 0, rw, H);
     ctx.fillStyle = "#f5f5f0";
     ctx.fillRect(rx + 4*u, 0, 4*u, H);
