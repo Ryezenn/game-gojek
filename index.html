@@ -357,9 +357,45 @@ try{const raw=localStorage.getItem(SAVE_KEY);
   if(raw){const d=JSON.parse(raw);Object.assign(S,d);S.levels=Object.assign({},S.levels,d.levels);}
 }catch(e){}
 S.pools=S.pools||[];S.stars=S.stars||0;S.ipo=S.ipo||0;S.passengers=S.passengers||0;S.poName=S.poName||'Ojol Empire';S.hq=S.hq||'Jakarta';S.owned=S.owned||[];S.settings=S.settings||{sound:true,music:true,lang:'id'};S.chat=S.chat||[];S.coins=S.coins||0;S.claimed=S.claimed||{};S.history=S.history||[];S.followers=S.followers||120;
+
+const REGION_DEFS=[
+ {name:'Jawa',cost:0,routes:[]},
+ {name:'Nusantara',cost:0,routes:[]},
+ {name:'ASEAN',cost:500000000,routes:[]},
+ {name:'Asia Timur',cost:1500000000,routes:[
+   {from:'Jakarta',to:'Tokyo',km:5800,fare:1800000,demand:72},
+   {from:'Jakarta',to:'Seoul',km:5300,fare:1650000,demand:70},
+   {from:'Surabaya',to:'Beijing',km:5200,fare:1600000,demand:68},
+   {from:'Denpasar',to:'Tokyo',km:5500,fare:1750000,demand:74}]},
+ {name:'Asia Selatan',cost:3000000000,routes:[
+   {from:'Jakarta',to:'Delhi',km:5900,fare:1700000,demand:66},
+   {from:'Jakarta',to:'Mumbai',km:5600,fare:1650000,demand:67},
+   {from:'Surabaya',to:'Colombo',km:4200,fare:1350000,demand:64}]},
+ {name:'Asia Tengah',cost:6000000000,routes:[
+   {from:'Jakarta',to:'Tashkent',km:7400,fare:2100000,demand:60},
+   {from:'Jakarta',to:'Almaty',km:7000,fare:2000000,demand:61}]},
+ {name:'Eropa',cost:12000000000,routes:[
+   {from:'Jakarta',to:'London',km:11700,fare:3400000,demand:70},
+   {from:'Jakarta',to:'Paris',km:11400,fare:3300000,demand:71},
+   {from:'Denpasar',to:'Berlin',km:11600,fare:3350000,demand:66}]},
+ {name:'Amerika',cost:25000000000,routes:[
+   {from:'Jakarta',to:'Los Angeles',km:14400,fare:4200000,demand:68},
+   {from:'Jakarta',to:'New York',km:16000,fare:4600000,demand:69}]},
+ {name:'Australia',cost:40000000000,routes:[
+   {from:'Denpasar',to:'Sydney',km:4600,fare:1500000,demand:73},
+   {from:'Jakarta',to:'Melbourne',km:5200,fare:1650000,demand:71},
+   {from:'Surabaya',to:'Perth',km:3100,fare:1100000,demand:75}]},
+];
+function regionLevel(){return S.regionLevel??(S.region>=1?2:1);}
+function applyRegionRoutes(){
+  REGION_DEFS.forEach((d,i)=>{if(i<=regionLevel())d.routes.forEach(r=>{
+    if(!ROUTES.some(x=>x.from===r.from&&x.to===r.to))ROUTES.push(r);});});
+}
+
 if(S.region>=1)ASEAN_ROUTES.forEach(r=>{if(!ROUTES.some(x=>x.from===r.from&&x.to===r.to))ROUTES.push(r);});
+applyRegionRoutes();
 const lvl=id=>S.levels[id]||0;
-const slots=()=>3+lvl('branch')*2+(S.pools?S.pools.length:0);
+const slots=()=>3+lvl('branch')*2+(S.pools?S.pools.length:0)+Math.max(0,regionLevel()-1);
 const tier=()=>1+lvl('branch');
 const fmt=n=>{
   const a=Math.abs(n);
@@ -734,16 +770,22 @@ function bindKantor(){
   const pn=el('poName');if(pn)pn.textContent=S.poName;
 }
 function renderKantorExtra(){
-  el('ekspansi').innerHTML=S.region>=1
-    ?'<div class="card"><div class="name">🌏 Wilayah ASEAN terbuka</div><div class="desc">Trayek Kuala Lumpur, Singapura, dan Bangkok sudah bisa dipilih di modal trayek.</div></div>'
-    :`<div class="card"><div class="row"><div><div class="name">🌏 Ekspansi ASEAN</div>
-      <div class="desc">Buka trayek Kuala Lumpur, Singapura, Bangkok. Syarat tier 3.</div>
-      <div class="meta">Biaya Rp 500 jt · tier kamu ${tier()}/3</div></div>
-      <button class="buy" id="expandBtn" ${S.money<5e8||tier()<3?'disabled':''}>Buka</button></div></div>`;
+  const lvlNow=regionLevel(),next=REGION_DEFS[lvlNow+1];
+  el('ekspansi').innerHTML=REGION_DEFS.map((d,i)=>`
+    <div class="card" style="padding:10px 12px;${i===lvlNow+1?'border:2px solid #111827':''}">
+      <div class="row"><div><div class="name">${i<=lvlNow?'✅':i===lvlNow+1?'🌏':'🔒'} ${d.name}</div>
+      <div class="desc">${i<=lvlNow?'Terbuka · trayek aktif':i===lvlNow+1?'Berikutnya · +1 slot armada, trayek baru':'Buka wilayah sebelumnya dulu'}</div>
+      ${i>lvlNow?`<div class="meta">Biaya ${fmt(d.cost)} · kas kamu ${fmt(S.money)}</div>
+      <div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,Math.round(S.money/d.cost*100))}%;background:#111827"></i></div>`:''}
+      </div>${i===lvlNow+1?`<button class="buy" id="expandBtn" ${S.money<d.cost?'disabled':''}>Buka</button>`:''}
+      </div></div>`).join('');
   const eb=el('expandBtn');if(eb)eb.onclick=()=>{
-    if(S.money<5e8||tier()<3)return;S.money-=5e8;S.region=1;
-    ASEAN_ROUTES.forEach(r=>ROUTES.push(r));logHist('Ekspansi ASEAN');
-    save();refreshAll();toast('🌏 Wilayah ASEAN terbuka!');};
+    const d=REGION_DEFS[regionLevel()+1];if(!d||S.money<d.cost)return;
+    S.money-=d.cost;S.regionLevel=regionLevel()+1;
+    if(S.regionLevel>=2)S.region=1;
+    if(S.regionLevel===2)ASEAN_ROUTES.forEach(r=>{if(!ROUTES.some(x=>x.from===r.from&&x.to===r.to))ROUTES.push(r);});
+    applyRegionRoutes();logHist('Ekspansi '+d.name);
+    save();refreshAll();toast('🌏 Wilayah '+d.name+' terbuka! Trayek baru tersedia.');};
   el('achieve').insertAdjacentHTML('beforebegin','');
   const ipoCost=100000000*(1+(S.ipo||0));
   el('ekspansi').insertAdjacentHTML('afterend',
@@ -790,13 +832,12 @@ function renderKantorExtra(){
 const REGIONS=['Jawa','Nusantara','ASEAN','Asia Timur','Asia Selatan','Asia Tengah','Eropa','Amerika','Australia'];
 function renderRegions(){
   el('regions').innerHTML=REGIONS.map((r,i)=>{
-    const open=i<=1||(i===2&&S.region>=1);
+    const open=i<=regionLevel();
     return `<button data-region="${i}" class="${i===1?'on':''}">${open?'':'🔒 '}${r}</button>`;}).join('');
   el('regions').querySelectorAll('[data-region]').forEach(b=>b.onclick=()=>{
     const i=+b.dataset.region;
-    if(i===2&&S.region<1)toast('🌏 ASEAN dibuka di Kantor → Kemajuan (tier 3 + Rp 500 jt)');
-    else if(i>2)toast('🔒 Wilayah '+REGIONS[i]+' menyusul setelah ASEAN');
-    else toast('🗺️ Wilayah '+REGIONS[i]);});
+    if(i>regionLevel())toast('🔒 '+REGIONS[i]+' dibuka berurutan di Kantor → Kemajuan · '+fmt(REGION_DEFS[i].cost));
+    else toast('🗺️ Wilayah '+REGIONS[i]+' · trayeknya ada di modal pilih trayek');});
 }
 el('full').onclick=()=>{const st=el('stage');
   if(document.fullscreenElement)document.exitFullscreen();
@@ -961,7 +1002,10 @@ const CITY_XY={Medan:[.10,.30],Palembang:[.16,.54],Jakarta:[.24,.66],Bogor:[.26,
   Purwokerto:[.365,.70],Semarang:[.42,.65],Yogyakarta:[.40,.71],Solo:[.435,.695],
   Madiun:[.475,.685],Kediri:[.50,.70],Surabaya:[.53,.67],Malang:[.525,.715],
   Jember:[.565,.715],Banyuwangi:[.59,.70],Denpasar:[.64,.72],
-  Balikpapan:[.50,.34],Makassar:[.70,.52],Jayapura:[.94,.34],'Kuala Lumpur':[.13,.16],Singapura:[.18,.22],Bangkok:[.06,.05]};
+  Balikpapan:[.50,.34],Makassar:[.70,.52],Jayapura:[.94,.34],'Kuala Lumpur':[.13,.16],Singapura:[.18,.22],Bangkok:[.06,.05],Tokyo:[.86,.02],Seoul:[.78,.0],Beijing:[.68,.0],Delhi:[.02,.12],
+  Mumbai:[-.02,.20],Colombo:[.0,.34],Tashkent:[.10,-.04],Almaty:[.20,-.05],
+  London:[-.08,-.08],Paris:[-.04,-.05],Berlin:[.0,-.08],
+  'Los Angeles':[1.06,.10],'New York':[1.10,.0],Sydney:[.98,.86],Melbourne:[.92,.92],Perth:[.72,.90]};
 const branchCities=['Jakarta','Bandung','Surabaya','Semarang','Makassar','Denpasar','Palembang','Balikpapan','Medan','Jayapura','Yogyakarta'];
 function proj(x,y){return [MW/2+(x-.5)*MW*.94*zoom+panX, MH/2+(y-.48)*MH*1.25*zoom+panY];}
 function syncScene(){/* kantor cabang digambar ulang tiap frame dari level */}
