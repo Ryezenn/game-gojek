@@ -309,6 +309,33 @@ const ROUTES=[
  {from:'Balikpapan',to:'Makassar',km:900, fare:260000, demand:66},
  {from:'Makassar',to:'Denpasar',  km:800, fare:240000, demand:64},
  {from:'Makassar',to:'Jayapura',  km:2400,fare:650000, demand:52},
+ {from:'Jakarta',to:'Bogor',km:60,fare:20000,demand:98},
+ {from:'Jakarta',to:'Cirebon',km:220,fare:65000,demand:90},
+ {from:'Jakarta',to:'Yogyakarta',km:560,fare:140000,demand:86},
+ {from:'Jakarta',to:'Solo',km:570,fare:145000,demand:84},
+ {from:'Jakarta',to:'Surabaya',km:780,fare:190000,demand:88},
+ {from:'Jakarta',to:'Malang',km:850,fare:205000,demand:82},
+ {from:'Bandung',to:'Cirebon',km:130,fare:42000,demand:85},
+ {from:'Bandung',to:'Tasikmalaya',km:110,fare:38000,demand:80},
+ {from:'Bandung',to:'Semarang',km:360,fare:92000,demand:84},
+ {from:'Bandung',to:'Surabaya',km:670,fare:165000,demand:80},
+ {from:'Cirebon',to:'Tegal',km:80,fare:28000,demand:78},
+ {from:'Tegal',to:'Pekalongan',km:80,fare:28000,demand:76},
+ {from:'Pekalongan',to:'Semarang',km:100,fare:34000,demand:82},
+ {from:'Cirebon',to:'Purwokerto',km:150,fare:48000,demand:79},
+ {from:'Purwokerto',to:'Yogyakarta',km:170,fare:54000,demand:83},
+ {from:'Semarang',to:'Yogyakarta',km:130,fare:45000,demand:89},
+ {from:'Semarang',to:'Solo',km:100,fare:36000,demand:87},
+ {from:'Yogyakarta',to:'Solo',km:65,fare:24000,demand:91},
+ {from:'Yogyakarta',to:'Malang',km:330,fare:88000,demand:81},
+ {from:'Solo',to:'Madiun',km:110,fare:38000,demand:80},
+ {from:'Madiun',to:'Surabaya',km:170,fare:54000,demand:84},
+ {from:'Solo',to:'Surabaya',km:260,fare:72000,demand:86},
+ {from:'Surabaya',to:'Malang',km:90,fare:34000,demand:93},
+ {from:'Surabaya',to:'Kediri',km:120,fare:42000,demand:82},
+ {from:'Malang',to:'Jember',km:180,fare:56000,demand:78},
+ {from:'Jember',to:'Banyuwangi',km:110,fare:40000,demand:77},
+ {from:'Surabaya',to:'Banyuwangi',km:290,fare:82000,demand:79},
 ];
 const UPGRADES=[
  {id:'branch', ico:'🏢', name:'Kantor Cabang', desc:'+2 slot armada, kantor baru muncul di peta, tier naik.', base:8000000, growth:2.4},
@@ -929,8 +956,11 @@ const ISLANDS2D=[
  [[.69,.70],[.75,.68],[.82,.69],[.86,.72],[.82,.76],[.74,.75],[.69,.73]],
  [[.84,.32],[.88,.25],[.94,.23],[.98,.28],[.97,.38],[.93,.47],[.88,.48],[.84,.41],[.82,.36]],
 ];
-const CITY_XY={Medan:[.10,.30],Palembang:[.16,.54],Jakarta:[.24,.66],Bandung:[.30,.69],
-  Semarang:[.42,.65],Yogyakarta:[.40,.71],Surabaya:[.53,.67],Denpasar:[.64,.72],
+const CITY_XY={Medan:[.10,.30],Palembang:[.16,.54],Jakarta:[.24,.66],Bogor:[.26,.685],Bandung:[.30,.69],
+  Tasikmalaya:[.325,.71],Cirebon:[.345,.655],Tegal:[.375,.645],Pekalongan:[.40,.645],
+  Purwokerto:[.365,.70],Semarang:[.42,.65],Yogyakarta:[.40,.71],Solo:[.435,.695],
+  Madiun:[.475,.685],Kediri:[.50,.70],Surabaya:[.53,.67],Malang:[.525,.715],
+  Jember:[.565,.715],Banyuwangi:[.59,.70],Denpasar:[.64,.72],
   Balikpapan:[.50,.34],Makassar:[.70,.52],Jayapura:[.94,.34],'Kuala Lumpur':[.13,.16],Singapura:[.18,.22],Bangkok:[.06,.05]};
 const branchCities=['Jakarta','Bandung','Surabaya','Semarang','Makassar','Denpasar','Palembang','Balikpapan','Medan','Jayapura','Yogyakarta'];
 function proj(x,y){return [MW/2+(x-.5)*MW*.94*zoom+panX, MH/2+(y-.48)*MH*1.25*zoom+panY];}
@@ -970,8 +1000,10 @@ function drawMap(t){
     ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();ctx.setLineDash([]);
   });
   // kota + kantor cabang
+  const majorCities=['Jakarta','Bandung','Semarang','Yogyakarta','Surabaya','Denpasar','Medan','Palembang','Balikpapan','Makassar','Jayapura','Singapura','Kuala Lumpur','Bangkok','Malang','Solo'];
   Object.entries(CITY_XY).forEach(([name,xy])=>{
     const [x,y]=proj(xy[0],xy[1]);
+    const showLabel=majorCities.includes(name)||zoom>1.25;
     const branchIdx=branchCities.indexOf(name);
     if(branchIdx>=0&&branchIdx<1+lvl('branch')){
       ctx.fillStyle='#00a651';ctx.fillRect(x-6,y-16,12,16);
@@ -985,8 +1017,8 @@ function drawMap(t){
       Surabaya:[14,-9],Denpasar:[8,16],Palembang:[-8,-11],Medan:[-6,-11],
       Balikpapan:[0,-11],Makassar:[0,-11],Jayapura:[-8,-11],Singapura:[2,-11],
       'Kuala Lumpur':[-12,-11],Bangkok:[0,-11]}[name]||[0,-10];
-    ctx.lineWidth=3.5;ctx.strokeStyle='rgba(255,255,255,.92)';
-    ctx.strokeText(name,x+off[0],y+off[1]);ctx.fillStyle='#23404f';ctx.fillText(name,x+off[0],y+off[1]);
+    if(showLabel){ctx.lineWidth=3.5;ctx.strokeStyle='rgba(255,255,255,.92)';
+    ctx.strokeText(name,x+off[0],y+off[1]);ctx.fillStyle='#23404f';ctx.fillText(name,x+off[0],y+off[1]);}
   });
   // armada bergerak
   S.vehicles.forEach((v,i)=>{
