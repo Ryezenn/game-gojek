@@ -428,6 +428,45 @@ const incomePerMin=()=>S.vehicles.reduce((a,v)=>a+tripProfit(v)/tripSeconds(v)*6
 /* ================= UI ================= */
 const el=id=>document.getElementById(id);
 let toastTimer;
+
+/* ===== Suara & musik (WebAudio) ===== */
+let AC=null,musicTimer=null,musicStep=0;
+function audioCtx(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();
+  if(AC.state==='suspended')AC.resume();return AC;}
+function tone(freq,dur=.12,type='sine',vol=.08,delay=0){
+  if(!S.settings.sound)return;
+  try{const ac=audioCtx(),o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.value=freq;
+  const t0=ac.currentTime+delay;
+  g.gain.setValueAtTime(vol,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+  o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+dur+.02);}catch(e){}
+}
+const sfx={
+  click:()=>tone(660,.05,'triangle',.04),
+  buy:()=>{tone(523,.1,'triangle',.07);tone(784,.14,'triangle',.07,.08);},
+  coin:()=>{tone(988,.08,'square',.035);tone(1319,.16,'square',.035,.07);},
+  error:()=>tone(196,.18,'sawtooth',.045),
+  gacha:()=>{[523,659,784,1047,1319].forEach((f,i)=>tone(f,.16,'triangle',.07,i*.09));},
+  achieve:()=>{[659,784,988].forEach((f,i)=>tone(f,.18,'sine',.08,i*.1));},
+  trip:()=>tone(880,.07,'sine',.03),
+};
+function startMusic(){
+  if(musicTimer||!S.settings.music)return;
+  const chords=[[262,330,392],[220,262,330],[175,220,262],[196,247,294]];
+  musicTimer=setInterval(()=>{
+    if(!S.settings.music)return;
+    const chord=chords[Math.floor(musicStep/4)%4];
+    const note=chord[musicStep%3]*(musicStep%8>=4?2:1);
+    const keep=S.settings.sound;S.settings.sound=true;
+    tone(note,.34,'triangle',.022);S.settings.sound=keep;
+    musicStep++;
+  },340);
+}
+document.addEventListener('pointerdown',()=>{audioCtx();startMusic();},{once:true});
+document.addEventListener('click',e=>{
+  if(e.target.closest('button'))sfx.click();
+});
+
 function toast(msg){const t=el('toast');t.textContent=msg;t.classList.add('show');
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2800);}
 document.querySelectorAll('nav button[data-panel]').forEach(b=>b.onclick=()=>{
@@ -556,7 +595,7 @@ function renderShowroom(){
     S.vehicles.push({model:+b.dataset.buy,route:0,progress:0,dir:1,passengers:m.seats});
     logHist('Beli '+m.name+' '+fmt(m.price));
     save();refreshAll();syncScene();
-    toast('🎉 '+m.name+' bergabung! Pilih trayeknya.');
+    sfx.buy();toast('🎉 '+m.name+' bergabung! Pilih trayeknya.');
     chooseRoute(S.vehicles.length-1);
   });
 }
@@ -670,7 +709,7 @@ function renderToko(){
     const rare=S.gachaPity>=25||Math.random()<.12;
     if(rare){S.gachaPity=0;S.owned.push('🚌 Bus Eksklusif Gacha');
       if(S.vehicles.length<slots()){S.vehicles.push({model:5,route:0,progress:0,dir:1,passengers:30});syncScene();}
-      toast('🎉 JACKPOT! Bus eksklusif masuk garasi!');}
+      sfx.gacha();toast('🎉 JACKPOT! Bus eksklusif masuk garasi!');}
     else{const prize=[5,10,20][Math.floor(Math.random()*3)]*1000000;S.money+=prize;
       toast('🎰 Dapat hadiah '+fmt(prize));}
     logHist('Gacha');save();refreshAll();};
@@ -764,7 +803,7 @@ function bindKantor(){
     S.money-=250000000;S.hq=b.dataset.hq;logHist('Pindah kantor pusat ke '+S.hq);
     save();refreshAll();toast('📍 Kantor pusat pindah ke '+S.hq);});
   const ss=el('setSound');if(ss)ss.onclick=()=>{S.settings.sound=!S.settings.sound;save();refreshAll();};
-  const sm=el('setMusic');if(sm)sm.onclick=()=>{S.settings.music=!S.settings.music;save();refreshAll();};
+  const sm=el('setMusic');if(sm)sm.onclick=()=>{S.settings.music=!S.settings.music;save();refreshAll();if(S.settings.music)startMusic();};
   const sl=el('setLang');if(sl)sl.onclick=()=>{S.settings.lang=S.settings.lang==='id'?'en':'id';save();refreshAll();
     toast(S.settings.lang==='id'?'Bahasa: Indonesia':'Language: English (antarmuka tetap Indonesia)');};
   const pn=el('poName');if(pn)pn.textContent=S.poName;
@@ -1135,7 +1174,7 @@ function animate(){
         if(S.debt<=0)toast('🎉 Pinjaman dana lunas!');}
       if(v.loan>0){const pay=Math.min(v.loan,gain*.35);v.loan-=pay;gain-=pay;
         if(v.loan<=0)toast('🎉 Cicilan armada lunas!');}
-      S.money+=gain;S.followers+=1+lvl('ads');S.passengers+=v.passengers;v.earned=(v.earned||0)+gain;v.tripsDone=(v.tripsDone||0)+1;
+      sfx.coin();S.money+=gain;S.followers+=1+lvl('ads');S.passengers+=v.passengers;v.earned=(v.earned||0)+gain;v.tripsDone=(v.tripsDone||0)+1;
       if(S.trips%25===0){S.coins+=1;toast('🪙 Bonus +1 koin dari '+S.trips+' trip!');}
       v.passengers=Math.max(1,Math.round(MODELS[v.model].seats*(.5+Math.random()*.5)));
       v.odometer=(v.odometer||0)+ROUTES[v.route].km;
