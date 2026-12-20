@@ -175,6 +175,60 @@
   #speed{position:static;flex:0 0 auto;border:0;border-radius:999px;padding:6px 13px;
     font-weight:900;font-size:12px;cursor:pointer;color:#fff}
   #full{top:9px;right:9px}
+
+  /* ===== Poles tampilan menyeluruh ===== */
+  *{-webkit-tap-highlight-color:transparent}
+  main{padding:14px 16px 22px}
+  .panel h2{font-size:15px;font-weight:900;letter-spacing:-.01em;margin:2px 0 10px}
+  .panel .hint{line-height:1.5}
+  .card{margin-bottom:10px}
+  .row{gap:12px}
+  .bar{height:6px;border-radius:999px;background:#eef0f2;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:999px;background:#16a34a;transition:width .5s}
+  .buy{font-weight:800;letter-spacing:.01em}
+  .buy:active{transform:scale(.98)}
+  .subtabs{margin-bottom:12px}
+  /* modal */
+  .modal-card{border-radius:20px;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,.28)}
+  .modal-card h3{font-size:17px;letter-spacing:-.01em}
+  .pick-row{border-bottom:1px solid var(--line);padding:11px 2px}
+  .pick-row:last-child{border-bottom:0}
+  /* toast */
+  #toast{background:#111827;color:#fff;border-radius:999px;padding:10px 16px;
+    font-size:13px;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,.25)}
+  /* ranking & daftar */
+  #ranking .card,#publik .card{padding:11px 13px}
+  /* chat bubble */
+  #publik .card{border-radius:14px}
+  /* toko grid */
+  #toko{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #toko .card{margin:0;display:flex;flex-direction:column}
+  #toko .buy{margin-top:auto;width:100%}
+  /* peningkatan grid */
+  #shop{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #shop .card{margin:0;display:flex;flex-direction:column}
+  #shop .buy{margin-top:auto;width:100%}
+  /* pencapaian */
+  #achieve .card{padding:11px 13px}
+  /* pool */
+  #pool .card{padding:12px}
+  /* garasi */
+  #garasi .card{padding:12px}
+  #garasi svg{max-width:100%}
+  /* header & toolbar */
+  #toolbar{scrollbar-width:none}
+  #regions{scrollbar-width:none}
+  #regions::-webkit-scrollbar{display:none}
+  /* peta */
+  #stage{background:#d7e3ea}
+  /* input & select */
+  input,select{font-family:inherit;outline:none}
+  input:focus,select:focus{border-color:#111827!important}
+  /* empty state */
+  .card .desc{line-height:1.5}
+  /* nav */
+  nav button{padding:7px 2px 6px;font-weight:700}
+  nav button.on{font-weight:900}
 </style>
 </head>
 <body>
@@ -1083,8 +1137,10 @@ function drawMap(t){
     ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();ctx.setLineDash([]);
   });
   // kota + kantor cabang
-  const majorCities=['Jakarta','Bandung','Semarang','Yogyakarta','Surabaya','Denpasar','Medan','Palembang','Balikpapan','Makassar','Jayapura','Singapura','Kuala Lumpur','Bangkok','Malang','Solo'];
+  const majorCities=['Jakarta','Bandung','Semarang','Yogyakarta','Surabaya','Denpasar','Medan','Palembang','Balikpapan','Makassar','Jayapura','Malang','Solo'];
+  const foreignCities=['Singapura','Kuala Lumpur','Bangkok','Tokyo','Seoul','Beijing','Delhi','Mumbai','Colombo','Tashkent','Almaty','London','Paris','Berlin','Los Angeles','New York','Sydney','Melbourne','Perth'];
   Object.entries(CITY_XY).forEach(([name,xy])=>{
+    if(foreignCities.includes(name)&&regionLevel()<2)return;
     const [x,y]=proj(xy[0],xy[1]);
     const showLabel=majorCities.includes(name)||zoom>1.25;
     const branchIdx=branchCities.indexOf(name);
@@ -1123,7 +1179,7 @@ function drawMap(t){
   });
   // bus perusahaan rival di ruang yang sama
   for(let i=0;i<5;i++){
-    const r=ROUTES[i%ROUTES.length];
+    const r=ROUTES[[5,6,7,8,9][i]];
     const a=proj(...CITY_XY[r.from]),b=proj(...CITY_XY[r.to]);
     const p=((t*.02*(i+1))%1);
     const x=a[0]+(b[0]-a[0])*p,y=a[1]+(b[1]-a[1])*p;
