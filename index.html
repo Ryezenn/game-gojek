@@ -1,1431 +1,312 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="light" />
-<link rel="icon" href="data:," />
-<title>Game Gojek — Idle Ojol</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ojol Empire 3D — Company Manager</title>
 <style>
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  :root{
-    --green:#00a651; --green-dark:#067a3a; --green-deep:#045c2c;
-    --lime:#8ee63a; --yellow:#ffc61a; --orange:#ff7a1a; --red:#f04438;
-    --ink:#123524; --muted:#5b7264; --paper:#ffffff; --line:#d9f5de;
-    --shadow:0 10px 28px rgba(4,60,30,.18);
-  }
-  html{ scroll-behavior:smooth; }
-  body{
-    margin:0; font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink);
-    background:
-      radial-gradient(720px 420px at 8% -4%, rgba(142,230,58,.5), transparent 60%),
-      radial-gradient(760px 480px at 96% 12%, rgba(255,198,26,.4), transparent 60%),
-      linear-gradient(165deg,#c9f2d4 0%,#eafbe9 42%,#fff6d8 100%);
-    min-height:100dvh;
-    padding-bottom:calc(18px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
-  }
-  button{ font-family:inherit; cursor:pointer; }
-  button:focus-visible{ outline:3px solid var(--yellow); outline-offset:2px; }
-  .sr-only{ position:absolute; width:1px;height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-  .wrap{ max-width:1120px; margin:0 auto; padding:12px 14px 0; }
-
-  /* ---------- Dompet ---------- */
-  .wallet{
-    position:sticky; top:10px; z-index:20;
-    display:flex; align-items:center; gap:12px; flex-wrap:wrap;
-    background:linear-gradient(120deg,#067a3a,#00a651 60%,#12c25e);
-    color:#fff; border-radius:22px; padding:12px 16px;
-    box-shadow:0 14px 30px rgba(4,92,44,.35); border:2px solid rgba(255,255,255,.35);
-  }
-  .wallet .money{ min-width:0; }
-  .wallet .label{ font-size:11px; font-weight:900; letter-spacing:.14em; text-transform:uppercase; opacity:.85; }
-  .wallet .amount{ font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif; font-size:34px; font-weight:800; line-height:1.02; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .wallet .rate{ font-size:13px; font-weight:900; background:rgba(255,255,255,.2); padding:4px 11px; border-radius:999px; white-space:nowrap; }
-  .wallet .spacer{ flex:1; }
-  .levelbadge{
-    display:flex; align-items:center; gap:9px; background:rgba(4,60,30,.35);
-    border-radius:16px; padding:7px 12px 7px 8px;
-  }
-  .levelbadge .lv{
-    width:40px; height:40px; border-radius:12px; background:var(--yellow); color:#5c3d00;
-    display:grid; place-items:center; font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif; font-weight:800; font-size:19px;
-    box-shadow:inset 0 -3px 0 rgba(0,0,0,.15);
-  }
-  .levelbadge .t{ font-size:11px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; opacity:.85; }
-  .levelbadge .n{ font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif; font-weight:800; font-size:16px; line-height:1.05; }
-  .iconbtn{
-    width:42px; height:42px; min-height:42px; border-radius:14px; border:2px solid rgba(255,255,255,.4);
-    background:rgba(255,255,255,.16); display:grid; place-items:center; color:#fff; padding:0; flex:none;
-  }
-  .iconbtn svg{ width:20px; height:20px; }
-  .iconbtn:active{ transform:scale(.94); }
-
-  /* ---------- Layout ---------- */
-  .layout{ display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:16px; margin-top:16px; align-items:start; }
-  .col-left{ position:sticky; top:104px; display:flex; flex-direction:column; gap:12px; min-width:0; }
-  .col-right{ display:flex; flex-direction:column; gap:12px; min-width:0; }
-  @media (max-width:880px){
-    .layout{ grid-template-columns:minmax(0,1fr); }
-    .col-left{ position:static; }
-  }
-
-  /* ---------- Panggung jalanan ---------- */
-  .stage{
-    position:relative; height:clamp(300px,44dvh,430px); border-radius:26px; overflow:hidden;
-    box-shadow:var(--shadow); border:3px solid rgba(4,92,44,.35); background:#7ec8e3;
-  }
-  canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
-  .chips{ position:absolute; top:10px; left:10px; right:10px; display:flex; gap:8px; pointer-events:none; z-index:3; flex-wrap:wrap; }
-  .chip{
-    display:flex; align-items:center; gap:6px; background:rgba(6,46,26,.72); color:#fff;
-    font-weight:900; font-size:13.5px; padding:6px 11px 6px 8px; border-radius:999px;
-    font-variant-numeric:tabular-nums; backdrop-filter:blur(4px);
-  }
-  .chip svg{ width:16px; height:16px; flex:none; }
-  .chip.right{ margin-left:auto; }
-  .toast{
-    position:absolute; left:50%; top:15%; transform:translate(-50%,-8px) scale(.92); z-index:4;
-    background:var(--yellow); color:#5c3d00; font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif; font-weight:800; font-size:18px;
-    padding:7px 18px; border-radius:999px; box-shadow:0 8px 20px rgba(0,0,0,.25); border:2px solid #fff;
-    opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; white-space:nowrap; max-width:94%;
-    overflow:hidden; text-overflow:ellipsis;
-  }
-  .toast.show{ opacity:1; transform:translate(-50%,0) scale(1); }
-  .auto-tag{
-    position:absolute; left:10px; bottom:10px; z-index:3; pointer-events:none;
-    display:flex; align-items:center; gap:7px; background:rgba(255,255,255,.92); color:var(--green-deep);
-    font-weight:900; font-size:12.5px; padding:6px 12px 6px 9px; border-radius:999px;
-    box-shadow:0 4px 12px rgba(0,0,0,.18);
-  }
-  .auto-tag .dot{ width:9px; height:9px; border-radius:50%; background:var(--green); animation:pulse 1.4s infinite; }
-  @keyframes pulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(0,166,81,.5);} 55%{ box-shadow:0 0 0 7px rgba(0,166,81,0);} }
-
-  /* ---------- Kartu umum ---------- */
-  .card{
-    background:rgba(255,255,255,.92); border:2px solid var(--line); border-radius:22px;
-    padding:15px 16px; box-shadow:0 8px 20px rgba(4,60,30,.1);
-  }
-  .card h2{ font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif; font-size:21px; margin:0; color:var(--green-deep); line-height:1.1; }
-  .card .sub{ color:var(--muted); font-weight:700; font-size:13.5px; margin:3px 0 0; line-height:1.45; }
-  .howto{
-    display:flex; gap:11px; align-items:flex-start;
-    background:#fff8e1; border-color:#ffe9a8;
-  }
-  .howto .ic{ width:40px; height:40px; flex:none; border-radius:13px; background:var(--yellow); display:grid; place-items:center; }
-  .howto .ic svg{ width:23px; height:23px; }
-  .howto p{ margin:0; font-size:14px; font-weight:800; line-height:1.5; color:#6b4e00; }
-  .howto p b{ color:#8a6200; }
-
-  .stats{ display:grid; grid-template-columns:repeat(4,1fr); gap:9px; }
-  .stat{ background:rgba(255,255,255,.92); border:2px solid var(--line); border-radius:18px; padding:11px 10px; text-align:center; box-shadow:0 6px 16px rgba(4,60,30,.08); min-width:0; }
-  .stat .n{ font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif; font-size:18.5px; letter-spacing:-.02em; font-weight:800; line-height:1.1; color:var(--green-deep); font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .stat .t{ font-size:10.5px; font-weight:900; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); margin-top:2px; }
-  .stat .stars{ display:flex; justify-content:center; gap:1px; margin-top:3px; }
-  .stat .stars svg{ width:13px; height:13px; }
-  @media (max-width:520px){ .stats{ grid-template-columns:repeat(2,1fr); } }
-
-  .xp-head{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
-  .xp-head .xpnum{ font-weight:900; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .bar{ height:14px; background:#e4f3e6; border-radius:999px; overflow:hidden; margin-top:9px; border:1.5px solid var(--line); }
-  .bar > div{ height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg,var(--lime),var(--green)); transition:width .35s ease; }
-  .bar.gold > div{ background:linear-gradient(90deg,#ffd94d,var(--orange)); }
-
-  .feed{ list-style:none; margin:10px 0 0; padding:0; display:flex; flex-direction:column; gap:7px; }
-  .feed li{
-    display:flex; align-items:center; gap:9px; font-size:13.5px; font-weight:800;
-    background:#f0fbf1; border:1.5px solid var(--line); border-radius:13px; padding:8px 11px;
-    animation:slidein .3s ease;
-  }
-  .feed li .amt{ margin-left:auto; color:var(--green-dark); font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .feed li.tip{ background:#fff8e1; border-color:#ffe9a8; }
-  .feed li.tip .amt{ color:#b97d00; }
-  .feed .fic{ width:26px; height:26px; flex:none; border-radius:9px; display:grid; place-items:center; }
-  .feed .fic svg{ width:16px; height:16px; }
-  @keyframes slidein{ from{ opacity:0; transform:translateY(-5px);} to{ opacity:1; transform:none;} }
-
-  /* ---------- Skill ---------- */
-  .skills-head{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-  .skills-head .spacer{ flex:1; }
-  .segmented{ display:flex; background:#e4f3e6; border:2px solid var(--line); border-radius:999px; padding:3px; gap:2px; }
-  .segmented button{
-    border:none; background:transparent; min-height:36px; padding:6px 15px; border-radius:999px;
-    font-weight:900; font-size:13.5px; color:var(--muted);
-  }
-  .segmented button[aria-pressed="true"]{ background:var(--green); color:#fff; box-shadow:0 3px 8px rgba(4,92,44,.35); }
-
-  .skill{
-    display:flex; gap:13px; align-items:center;
-    background:rgba(255,255,255,.94); border:2px solid var(--line); border-radius:22px;
-    padding:14px; box-shadow:0 8px 20px rgba(4,60,30,.09);
-  }
-  .skill .tile{
-    width:58px; height:58px; flex:none; border-radius:18px; display:grid; place-items:center;
-    box-shadow:inset 0 -4px 0 rgba(0,0,0,.14);
-  }
-  .skill .tile svg{ width:32px; height:32px; }
-  .skill .body{ flex:1; min-width:0; }
-  .skill .name-row{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  .skill h3{ font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif; font-size:18.5px; margin:0; color:var(--ink); line-height:1.1; }
-  .skill .lvl{
-    font-size:11.5px; font-weight:900; background:#e4f3e6; color:var(--green-deep);
-    padding:2.5px 9px; border-radius:999px; font-variant-numeric:tabular-nums;
-  }
-  .skill .desc{ margin:2px 0 5px; font-size:13px; font-weight:700; color:var(--muted); line-height:1.4; }
-  .skill .effect{ font-size:13.5px; font-weight:900; color:var(--green-deep); font-variant-numeric:tabular-nums; }
-  .skill .effect .arrow{ color:var(--orange); padding:0 2px; }
-  .skill .effect .next{ color:var(--orange); }
-  .buy{
-    flex:none; min-width:118px; min-height:56px; border:none; border-radius:17px; padding:9px 12px;
-    background:linear-gradient(180deg,#12c25e,var(--green) 55%,var(--green-dark)); color:#fff;
-    box-shadow:0 6px 0 var(--green-deep), 0 12px 20px rgba(4,92,44,.28);
-    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;
-    transition:transform .08s, box-shadow .08s, filter .15s;
-  }
-  .buy .b-t{ font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif; font-weight:800; font-size:16px; line-height:1.1; }
-  .buy .b-c{ font-size:13px; font-weight:900; opacity:.95; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .buy:not(:disabled):active{ transform:translateY(4px); box-shadow:0 2px 0 var(--green-deep), 0 6px 12px rgba(4,92,44,.28); }
-  .buy:disabled{
-    background:#dfe8e1; color:#8aa393; box-shadow:0 6px 0 #c3d2c7; cursor:not-allowed;
-  }
-  .buy.afford{ animation:glow 1.6s ease-in-out infinite; }
-  @keyframes glow{ 0%,100%{ filter:brightness(1);} 50%{ filter:brightness(1.14);} }
-  .skill.bought{ animation:pop .35s ease; }
-  @keyframes pop{ 0%{ transform:scale(1);} 40%{ transform:scale(1.022);} 100%{ transform:scale(1);} }
-  @media (max-width:520px){
-    .skill{ gap:10px; padding:12px; }
-    .skill .tile{ width:48px; height:48px; border-radius:15px; }
-    .skill .tile svg{ width:27px; height:27px; }
-    .buy{ min-width:102px; min-height:54px; padding:8px 9px; }
-    .wallet .amount{ font-size:27px; }
-  }
-
-  /* ---------- Pencapaian ---------- */
-  .ach-grid{ display:flex; flex-wrap:wrap; gap:8px; margin-top:11px; }
-  .ach{
-    display:inline-flex; align-items:center; gap:7px; font-size:12.5px; font-weight:900;
-    padding:7px 12px 7px 8px; border-radius:999px; border:2px solid var(--line);
-    background:#f4faf4; color:var(--muted);
-  }
-  .ach svg{ width:16px; height:16px; }
-  .ach.done{ background:#fff3cf; border-color:#ffd94d; color:#7a5600; }
-  .target-row{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-top:4px; }
-  .target-row .tt{ font-weight:900; font-size:14.5px; }
-  .target-row .tp{ font-weight:900; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .reward{ font-size:12.5px; font-weight:900; color:#b97d00; }
-
-  .foot{ display:flex; justify-content:center; margin-top:18px; }
-  .resetbtn{
-    border:2px solid var(--line); background:rgba(255,255,255,.8); color:var(--muted);
-    font-weight:900; font-size:13px; min-height:42px; padding:9px 18px; border-radius:999px;
-  }
-  .resetbtn.confirm{ border-color:#f5b5b0; color:var(--red); background:#fff1f0; }
-
-  @media (prefers-reduced-motion: reduce){
-    .auto-tag .dot,.buy.afford,.feed li,.skill.bought{ animation:none; }
-    .bar > div,.toast{ transition:none; }
-    html{ scroll-behavior:auto; }
-  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#0b2e23;color:#10231b}
+  #app{display:flex;flex-direction:column;height:100dvh;max-width:560px;margin:0 auto;background:#e9f7ef}
+  header{background:linear-gradient(135deg,#00a651,#007a3d);color:#fff;padding:12px 16px 10px}
+  header .brand{font-size:12px;font-weight:800;letter-spacing:.14em;opacity:.85}
+  header h1{margin:2px 0 6px;font-size:24px;line-height:1.1}
+  .stats{display:flex;gap:8px;flex-wrap:wrap}
+  .stat{background:rgba(255,255,255,.16);border-radius:12px;padding:6px 10px;font-size:13px}
+  .stat b{display:block;font-size:16px}
+  #stage{position:relative;flex:0 0 42dvh;min-height:270px;overflow:hidden;background:#8fd3ee}
+  #stage canvas{display:block;width:100%;height:100%;touch-action:none}
+  .tag{position:absolute;top:10px;left:10px;background:rgba(255,255,255,.92);border-radius:999px;
+       padding:5px 11px;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+  .tag .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#00a651;margin-right:6px}
+  #toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%) translateY(20px);opacity:0;
+    background:#10231b;color:#fff;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;
+    transition:.25s;pointer-events:none;white-space:nowrap}
+  #toast.show{opacity:1;transform:translateX(-50%)}
+  main{flex:1;overflow-y:auto;padding:12px 14px 22px}
+  main h2{margin:4px 2px 10px;font-size:16px}
+  .hint{margin:0 2px 12px;font-size:13.5px;line-height:1.45;color:#33523f}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .card{background:#fff;border-radius:16px;padding:12px;box-shadow:0 2px 10px rgba(16,60,40,.08);
+        display:flex;flex-direction:column;gap:5px}
+  .card .ico{font-size:24px}
+  .card .name{font-weight:800;font-size:14.5px;line-height:1.2}
+  .card .desc{font-size:12px;color:#55705f;line-height:1.35;flex:1}
+  .card .meta{font-size:12px;color:#007a3d;font-weight:700}
+  .buy{border:0;border-radius:11px;padding:10px 8px;font-weight:800;font-size:13.5px;cursor:pointer;
+       background:#00a651;color:#fff;transition:.15s}
+  .buy:active{transform:scale(.97)}
+  .buy:disabled{background:#cfe3d6;color:#7d9687;cursor:default}
+  .wide{grid-column:1/-1}
+  .reset{margin:16px auto 0;display:block;background:none;border:0;color:#8aa695;font-size:12px;cursor:pointer}
 </style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
 </head>
 <body>
-<div class="wrap">
-
-  <!-- Dompet -->
-  <header class="wallet">
-    <div class="money">
-      <div class="label">Rupiah Kamu</div>
-      <div class="amount" id="moneyVal">Rp 0</div>
+<div id="app">
+  <header>
+    <div class="brand">COMPANY MANAGER 3D</div>
+    <h1>🏢 Ojol Empire</h1>
+    <div class="stats">
+      <div class="stat">Kas perusahaan<b id="money">Rp 0</b></div>
+      <div class="stat">Pendapatan<b id="income">Rp 0/dtk</b></div>
+      <div class="stat">Driver<b id="drivers">1 orang</b></div>
+      <div class="stat">Level perusahaan<b id="level">1</b></div>
     </div>
-    <span class="rate" id="rateVal">+Rp 0 / menit</span>
-    <div class="spacer"></div>
-    <div class="levelbadge">
-      <div class="lv" id="levelBadge">1</div>
-      <div>
-        <div class="t">Level Driver</div>
-        <div class="n" id="levelTitle">Driver Baru</div>
-      </div>
-    </div>
-    <button class="iconbtn" id="soundBtn" aria-label="Matikan suara"></button>
   </header>
-
-  <div class="layout">
-    <!-- Kolom kiri: jalanan + progres -->
-    <div class="col-left">
-      <main class="stage" id="stage">
-        <canvas id="game" aria-label="Animasi driver ojol berjalan otomatis di jalanan kota menyelesaikan orderan"></canvas>
-        <div class="chips">
-          <span class="chip">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 8h14l-1.2 12a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z" fill="#ffc61a"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
-            <span id="activeVal">1 order aktif</span>
-          </span>
-          <span class="chip right">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z" fill="#ffc61a"/></svg>
-            <span id="ratingVal">4,60</span>
-          </span>
-        </div>
-        <div class="toast" id="toast" aria-hidden="true"></div>
-        <div class="auto-tag"><span class="dot"></span>Driver jalan otomatis</div>
-      </main>
-
-      <section class="card howto">
-        <div class="ic" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z" fill="#8a6200"/></svg>
-        </div>
-        <p>Motornya jalan dan antar orderan <b>sendiri</b>. Tugasmu cuma satu: pakai Rupiah yang terkumpul buat <b>upgrade skill</b> di bawah, biar penghasilan makin deras.</p>
-      </section>
-
-      <div class="stats">
-        <div class="stat"><div class="n" id="statOrders">0</div><div class="t">Order Selesai</div></div>
-        <div class="stat"><div class="n" id="statEarned">Rp 0</div><div class="t">Total Pendapatan</div></div>
-        <div class="stat"><div class="n" id="statPerMin">Rp 0</div><div class="t">Per Menit</div></div>
-        <div class="stat">
-          <div class="n" id="statRating">4,60</div>
-          <div class="stars" id="statStars" aria-hidden="true"></div>
-          <div class="t">Rating</div>
-        </div>
-      </div>
-
-      <section class="card">
-        <div class="xp-head">
-          <h2 id="xpTitle">Level 1 &middot; Driver Baru</h2>
-          <span class="xpnum" id="xpNum">0 / 100 XP</span>
-        </div>
-        <div class="bar"><div id="xpBar"></div></div>
-        <p class="sub">Setiap order selesai memberi XP. Naik level dapat bonus Rupiah.</p>
-      </section>
-
-      <section class="card">
-        <h2>Orderan Terakhir</h2>
-        <ul class="feed" id="feed"></ul>
-      </section>
-    </div>
-
-    <!-- Kolom kanan: skill + pencapaian -->
-    <div class="col-right">
-      <div class="skills-head">
-        <div>
-          <h2 style="font-family:ui-rounded,system-ui,sans-serif;font-size:25px;margin:0;color:var(--green-deep);line-height:1.05;">Upgrade Skill</h2>
-          <p class="sub" style="color:var(--muted);font-weight:700;font-size:13.5px;margin:2px 0 0;">Makin tinggi level, makin besar efeknya. Biaya naik tiap level.</p>
-        </div>
-        <div class="spacer"></div>
-        <div class="segmented" role="group" aria-label="Jumlah upgrade sekali beli">
-          <button type="button" data-mode="1" aria-pressed="true">x1</button>
-          <button type="button" data-mode="10" aria-pressed="false">x10</button>
-          <button type="button" data-mode="max" aria-pressed="false">Maks</button>
-        </div>
-      </div>
-
-      <div id="skillList" style="display:flex;flex-direction:column;gap:12px;"></div>
-
-      <section class="card">
-        <h2>Target Berikutnya</h2>
-        <div id="targetBox"></div>
-        <div class="ach-grid" id="achGrid"></div>
-      </section>
-
-      <div class="foot">
-        <button class="resetbtn" id="resetBtn" type="button">Ulang dari awal</button>
-      </div>
-    </div>
-  </div>
-  <p class="sr-only" id="liveStatus" aria-live="polite"></p>
+  <section id="stage" aria-label="Peta Indonesia 3D dengan kantor pusat dan armada ojol">
+    <div class="tag"><span class="dot"></span>Perusahaan jalan otomatis · geser untuk memutar peta</div>
+    <div id="toast"></div>
+  </section>
+  <main>
+    <h2>Keputusan Manajer</h2>
+    <p class="hint">Driver dan armadamu bekerja sendiri keliling Indonesia. Tugasmu sebagai manajer:
+      pakai kas perusahaan untuk rekrut, upgrade, dan buka cabang supaya pendapatan makin deras.</p>
+    <div class="grid" id="shop"></div>
+    <button class="reset" id="reset">Ulang perusahaan dari awal</button>
+  </main>
 </div>
 
-<script>
-(function(){
-  "use strict";
-  var stage = document.getElementById("stage");
-  var canvas = document.getElementById("game");
-  var ctx = canvas.getContext("2d");
-  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+<script type="module">
+import * as THREE from 'three';
 
-  var el = {};
-  ["moneyVal","rateVal","levelBadge","levelTitle","soundBtn","activeVal","ratingVal","toast",
-   "statOrders","statEarned","statPerMin","statRating","statStars","xpTitle","xpNum","xpBar",
-   "feed","skillList","targetBox","achGrid","resetBtn","liveStatus"]
-   .forEach(function(id){ el[id] = document.getElementById(id); });
+/* ============ Ekonomi perusahaan ============ */
+const UPGRADES=[
+ {id:'driver', ico:'🛵', name:'Rekrut Driver', desc:'Tambah driver ojol baru di jalanan.', base:15000, growth:1.16, inc:900},
+ {id:'fleet',  ico:'🏍️', name:'Armada Motor', desc:'Motor lebih kencang, order selesai lebih cepat.', base:60000, growth:1.20, mult:.12},
+ {id:'app',    ico:'📱', name:'Aplikasi & Server', desc:'Order masuk lebih lancar, tarif naik.', base:180000, growth:1.24, mult:.18},
+ {id:'train',  ico:'🎓', name:'Pelatihan Driver', desc:'Rating naik, tips makin sering.', base:450000, growth:1.28, mult:.22},
+ {id:'branch', ico:'🏢', name:'Kantor Cabang', desc:'Buka cabang di kota baru di peta Indonesia.', base:1500000, growth:2.15, mult:.45},
+ {id:'ads',    ico:'📣', name:'Marketing', desc:'Promo besar-besaran, pelanggan membanjir.', base:4000000, growth:1.35, mult:.35},
+];
+const SAVE_KEY='ojol-empire-3d-v1';
+let S={money:50000,levels:{},last:Date.now()};
+UPGRADES.forEach(u=>S.levels[u.id]=0);
+try{const raw=localStorage.getItem(SAVE_KEY);
+  if(raw){const d=JSON.parse(raw);S.money=d.money??S.money;Object.assign(S.levels,d.levels||{});S.last=d.last||Date.now();}
+}catch(e){}
+const lvl=id=>S.levels[id]||0;
+const drivers=()=>1+lvl('driver');
+function incomePerSec(){
+  let base=drivers()*900;
+  let mult=1;
+  UPGRADES.forEach(u=>{if(u.mult)mult+=u.mult*lvl(u.id);});
+  return base*mult;
+}
+const cost=u=>Math.round(u.base*Math.pow(u.growth,lvl(u.id)));
+const companyLevel=()=>1+Math.floor(Object.values(S.levels).reduce((a,b)=>a+b,0)/5);
+const fmt=n=>'Rp '+Math.round(n).toLocaleString('id-ID');
+function save(){S.last=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
+// Pendapatan offline maks 2 jam
+(function(){const away=Math.min(7200,(Date.now()-S.last)/1000);
+  if(away>60){const gain=incomePerSec()*away;S.money+=gain;
+    setTimeout(()=>toast('Selama kamu pergi: +'+fmt(gain)),600);}})();
 
-  /* ================= Ikon ================= */
-  function svgIcon(inner){ return '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' + inner + '</svg>'; }
-  var ICON = {
-    speed: svgIcon('<path d="M4 15a8 8 0 1 1 16 0" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M12 15l4.2-5.2" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="15" r="2" fill="#fff"/><path d="M4 19.5h16" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>'),
-    fare: svgIcon('<rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="#fff" opacity=".28"/><rect x="2.5" y="6" width="19" height="12" rx="2.5" stroke="#fff" stroke-width="2.2"/><circle cx="12" cy="12" r="3.2" fill="#fff"/><path d="M5.8 9.2h.01M18.2 14.8h.01" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>'),
-    tips: svgIcon('<path d="M12 20.7C6.4 16.9 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7-9 10.8Z" fill="#fff"/>'),
-    capacity: svgIcon('<path d="M4 8h13l-1 11a2 2 0 0 1-2 1.8H7A2 2 0 0 1 5 19L4 8Z" fill="#fff" opacity=".35"/><path d="M7.5 10V6.5a3.5 3.5 0 0 1 7 0V10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M17.5 3.5v6M14.5 6.5h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>'),
-    turbo: svgIcon('<path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z" fill="#fff"/>'),
-    magnet: svgIcon('<path d="M6 3v8a6 6 0 0 0 12 0V3" stroke="#fff" stroke-width="4.4"/><path d="M3.8 3h4.4v5H3.8zM15.8 3h4.4v5h-4.4z" fill="#fff"/>'),
-    star: svgIcon('<path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z" fill="#fff"/>'),
-    starSmall: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z" fill="#ffc61a"/></svg>',
-    check: svgIcon('<circle cx="12" cy="12" r="9" fill="currentColor" opacity=".25"/><path d="m8.2 12.4 2.6 2.6 5-5.4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'),
-    lock: svgIcon('<rect x="5.5" y="10.5" width="13" height="9.5" rx="2.4" fill="currentColor" opacity=".3"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" stroke="currentColor" stroke-width="2.2"/>'),
-    soundOn: svgIcon('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="#fff"/><path d="M15 9.2a4 4 0 0 1 0 5.6M17.4 6.8a7.4 7.4 0 0 1 0 10.4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'),
-    soundOff: svgIcon('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="#fff"/><path d="m15.5 9.5 5 5m0-5-5 5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>')
+const el=id=>document.getElementById(id);
+let toastTimer;
+function toast(msg){const t=el('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600);}
+
+const shop=el('shop');
+UPGRADES.forEach(u=>{
+  const card=document.createElement('div');card.className='card';
+  card.innerHTML=`<div class="ico">${u.ico}</div><div class="name">${u.name}</div>
+    <div class="desc">${u.desc}</div><div class="meta" id="meta-${u.id}"></div>
+    <button class="buy" id="buy-${u.id}"></button>`;
+  shop.appendChild(card);
+  card.querySelector('button').onclick=()=>{
+    const c=cost(u);if(S.money<c)return;
+    S.money-=c;S.levels[u.id]++;save();refresh();syncScene();
+    toast(u.ico+' '+u.name+' level '+S.levels[u.id]+'!');
   };
-  el.soundBtn.innerHTML = ICON.soundOn;
-  el.statStars.innerHTML = ICON.starSmall.repeat(5);
-
-  /* ================= Format angka ================= */
-  function fmtNum(n){ return Math.floor(n).toLocaleString("id-ID"); }
-  function fmtRp(n){
-    n = Math.floor(n);
-    if (n >= 1e12) return "Rp " + trimDec(n / 1e12) + " T";
-    if (n >= 1e9)  return "Rp " + trimDec(n / 1e9) + " M";
-    if (n >= 1e7)  return "Rp " + trimDec(n / 1e6) + " jt";
-    return "Rp " + fmtNum(n);
-  }
-  function fmtRpShort(n){
-    n = Math.floor(n);
-    if (n >= 1e12) return "Rp " + trimDec(n / 1e12) + " T";
-    if (n >= 1e9)  return "Rp " + trimDec(n / 1e9) + " M";
-    if (n >= 1e6)  return "Rp " + trimDec(n / 1e6) + " jt";
-    if (n >= 1e5)  return "Rp " + trimDec(n / 1e3) + " rb";
-    return "Rp " + fmtNum(n);
-  }
-  function trimDec(v){
-    var s = v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
-    if (s.indexOf(".") !== -1) s = s.replace(/0+$/, "").replace(/\.$/, "");
-    return s.replace(".", ",");
-  }
-  function fmtX(v){ return "x" + v.toFixed(2).replace(".", ","); }
-  function fmtPct(v){ return Math.round(v * 100) + "%"; }
-
-  /* ================= Definisi skill ================= */
-  var SKILLS = [
-    { id:"speed", name:"Kecepatan Antar", color:"#00a651", icon:ICON.speed,
-      desc:"Motor makin gesit, orderan selesai lebih cepat.",
-      baseCost:20000, growth:1.52, max:999,
-      effect:function(l){ return "Kecepatan " + fmtX(1 + 0.08 * l); } },
-    { id:"fare", name:"Tarif Dasar", color:"#f39c12", icon:ICON.fare,
-      desc:"Tarif per orderan naik, dompet makin tebal.",
-      baseCost:30000, growth:1.55, max:999,
-      effect:function(l){ return fmtRp(9000 + 1500 * l) + " / order"; } },
-    { id:"tips", name:"Peluang Tips", color:"#e84393", icon:ICON.tips,
-      desc:"Penumpang makin sering kasih tips tambahan.",
-      baseCost:25000, growth:1.5, max:20,
-      effect:function(l){ return "Peluang tips " + fmtPct(Math.min(0.7, 0.10 + 0.03 * l)); } },
-    { id:"capacity", name:"Kapasitas Order", color:"#3e7cb1", icon:ICON.capacity,
-      desc:"Tambah driver pendamping, order jalan bersamaan.",
-      baseCost:150000, growth:2.45, max:5,
-      effect:function(l){ return (1 + l) + " order sekaligus"; } },
-    { id:"turbo", name:"Mesin Turbo", color:"#e85d04", icon:ICON.turbo,
-      desc:"Mesin dioprek, kecepatan naik berlipat.",
-      baseCost:60000, growth:1.66, max:999,
-      effect:function(l){ return "Turbo " + fmtX(1 + 0.12 * l); } },
-    { id:"magnet", name:"Magnet Orderan", color:"#7c4dbd", icon:ICON.magnet,
-      desc:"Orderan datang lebih cepat dan lebih sering premium (tarif 2x).",
-      baseCost:45000, growth:1.6, max:30,
-      effect:function(l){ return "Order premium " + fmtPct(0.03 + 0.02 * l); } },
-    { id:"rating", name:"Rating Bintang Lima", color:"#e0a800", icon:ICON.star,
-      desc:"Pelayanan makin ramah: rating naik, tarif dan tips ikut naik.",
-      baseCost:40000, growth:1.6, max:10,
-      effect:function(l){ return "Rating " + (4.6 + 0.04 * l).toFixed(2).replace(".", ",") + " · tarif +" + (4 * l) + "%"; } }
-  ];
-
-  var ORDER_TYPES = [
-    { id:"penumpang", label:"Antar Penumpang", short:"Penumpang", mult:1.0,  color:"#3e7cb1" },
-    { id:"makanan",   label:"Antar Makanan",   short:"Makanan",   mult:1.12, color:"#e85d04" },
-    { id:"paket",     label:"Antar Paket",     short:"Paket",     mult:1.28, color:"#7c4dbd" },
-    { id:"belanja",   label:"Antar Belanja",   short:"Belanja",   mult:1.45, color:"#00a651" }
-  ];
-  var LEVEL_TITLES = ["Driver Baru","Driver Santai","Driver Rajin","Driver Gesit","Driver Andal",
-    "Driver Pro","Driver Senior","Driver Bintang","Legenda Jalanan","Raja Orderan"];
-  function levelTitle(l){ return LEVEL_TITLES[Math.min(LEVEL_TITLES.length - 1, Math.floor((l - 1) / 2))]; }
-
-  var ACHIEVEMENTS = [
-    { id:"o10",  label:"10 order selesai",    target:10,      reward:30000,   get:function(s){ return s.totalOrders; } },
-    { id:"o50",  label:"50 order selesai",    target:50,      reward:120000,  get:function(s){ return s.totalOrders; } },
-    { id:"o200", label:"200 order selesai",   target:200,     reward:500000,  get:function(s){ return s.totalOrders; } },
-    { id:"o1000",label:"1.000 order selesai", target:1000,    reward:3000000, get:function(s){ return s.totalOrders; } },
-    { id:"e500k",label:"Pendapatan Rp 500 rb",target:500000,  reward:75000,   get:function(s){ return s.totalEarned; } },
-    { id:"e5jt", label:"Pendapatan Rp 5 jt",  target:5000000, reward:600000,  get:function(s){ return s.totalEarned; } },
-    { id:"u10",  label:"10x upgrade skill",   target:10,      reward:60000,   get:function(s){ return s.totalUpgrades; } },
-    { id:"u50",  label:"50x upgrade skill",   target:50,      reward:400000,  get:function(s){ return s.totalUpgrades; } },
-    { id:"l5",   label:"Capai level 5",       target:5,       reward:150000,  get:function(s){ return s.level; } },
-    { id:"t25",  label:"Dapat tips 25x",      target:25,      reward:100000,  get:function(s){ return s.tipsCount; } }
-  ];
-
-  /* ================= State ================= */
-  var S;
-  function freshState(){
-    var levels = {};
-    SKILLS.forEach(function(sk){ levels[sk.id] = 0; });
-    return {
-      money: 35000, totalEarned: 0, totalOrders: 0, totalUpgrades: 0, tipsCount: 0,
-      level: 1, xp: 0, levels: levels, achDone: {}, slots: []
-    };
-  }
-  S = freshState();
-  var buyMode = 1;
-
-  /* ================= Simpan progres (localStorage) ================= */
-  var SAVE_KEY = "game-gojek-save-v1";
-  var savedAwaySeconds = 0;
-  function saveGame(){
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({
-        money: S.money, totalEarned: S.totalEarned, totalOrders: S.totalOrders,
-        totalUpgrades: S.totalUpgrades, tipsCount: S.tipsCount,
-        level: S.level, xp: S.xp, levels: S.levels, achDone: S.achDone,
-        savedAt: Date.now()
-      }));
-    } catch (e) { /* penyimpanan tidak tersedia: game tetap jalan */ }
-  }
-  function loadGame(){
-    try {
-      var raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return;
-      var d = JSON.parse(raw);
-      if (!d || typeof d !== "object") return;
-      ["money","totalEarned","totalOrders","totalUpgrades","tipsCount","level","xp"].forEach(function(k){
-        if (typeof d[k] === "number" && isFinite(d[k]) && d[k] >= 0) S[k] = d[k];
-      });
-      if (d.levels && typeof d.levels === "object"){
-        SKILLS.forEach(function(sk){
-          var v = d.levels[sk.id];
-          if (typeof v === "number" && isFinite(v)) S.levels[sk.id] = Math.max(0, Math.min(sk.max, Math.floor(v)));
-        });
-      }
-      if (d.achDone && typeof d.achDone === "object") S.achDone = d.achDone;
-      if (typeof d.savedAt === "number" && d.savedAt > 0)
-        savedAwaySeconds = Math.max(0, (Date.now() - d.savedAt) / 1000);
-    } catch (e) { /* data rusak: mulai dari awal */ }
-  }
-  loadGame();
-
-  function xpNeeded(level){ return Math.round(100 * Math.pow(level, 1.35)); }
-  function derived(){
-    var L = S.levels;
-    var speedMult = (1 + 0.08 * L.speed) * (1 + 0.12 * L.turbo);
-    var travel = 4.6 / speedMult;                                  // detik perjalanan
-    var gap = Math.max(0.15, 1.25 * Math.pow(0.88, L.magnet));     // jeda tunggu order
-    var cycle = travel + gap;
-    var fareBase = (9000 + 1500 * L.fare) * (1 + 0.04 * L.rating);
-    var tipsChance = Math.min(0.7, 0.10 + 0.03 * L.tips);
-    var tipFrac = 0.4 * (1 + 0.05 * L.rating);
-    var premiumChance = 0.03 + 0.02 * L.magnet;
-    var slots = 1 + L.capacity;
-    var avgType = 1.21;
-    var avgFare = fareBase * avgType * (1 + premiumChance) * (1 + tipsChance * tipFrac);
-    return {
-      speedMult: speedMult, travel: travel, gap: gap, cycle: cycle,
-      fareBase: fareBase, tipsChance: tipsChance, tipFrac: tipFrac,
-      premiumChance: premiumChance, slots: slots,
-      rating: 4.6 + 0.04 * L.rating,
-      perMin: slots * (60 / cycle) * avgFare
-    };
-  }
-
-  /* ================= Audio ================= */
-  var audio = null, muted = false;
-  function initAudio(){
-    if (audio){ if (audio.state === "suspended") audio.resume(); return; }
-    try { audio = new (window.AudioContext || window.webkitAudioContext)(); }
-    catch (e){ audio = null; }
-  }
-  function tone(freq, dur, type, vol, delay, slideTo){
-    if (!audio || muted) return;
-    var t = audio.currentTime + (delay || 0);
-    var o = audio.createOscillator(), g = audio.createGain();
-    o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-    g.gain.setValueAtTime(vol || 0.1, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(audio.destination);
-    o.start(t); o.stop(t + dur + 0.02);
-  }
-  var sfx = {
-    order: function(){ tone(880, .1, "sine", .06); tone(1318, .16, "sine", .06, .07); },
-    tip:   function(){ [1046,1318,1568].forEach(function(f,i){ tone(f,.12,"triangle",.07,i*.06); }); },
-    buy:   function(){ tone(660,.09,"square",.045); tone(990,.14,"square",.045,.07); tone(1320,.18,"square",.04,.14); },
-    level: function(){ [523,659,784,1046].forEach(function(f,i){ tone(f,.22,"triangle",.1,i*.1); }); },
-    ach:   function(){ tone(784,.14,"triangle",.09); tone(1174,.26,"triangle",.09,.12); }
-  };
-  document.addEventListener("pointerdown", initAudio, { once:false });
-
-  /* ================= Toast & feed ================= */
-  var toastTimer = null;
-  function toast(msg){
-    el.toast.textContent = msg;
-    el.toast.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function(){ el.toast.classList.remove("show"); }, 2200);
-  }
-  var feedItems = [];
-  function addFeed(iconSvg, color, text, amount, isTip){
-    feedItems.unshift({ icon:iconSvg, color:color, text:text, amount:amount, tip:!!isTip });
-    if (feedItems.length > 3) feedItems.pop();
-    el.feed.innerHTML = feedItems.map(function(f){
-      return '<li class="' + (f.tip ? "tip" : "") + '">' +
-        '<span class="fic" style="background:' + f.color + '">' + f.icon + '</span>' +
-        '<span>' + f.text + '</span>' +
-        '<span class="amt">+' + fmtRp(f.amount) + '</span></li>';
-    }).join("");
-  }
-  var TYPE_ICON = {
-    penumpang: svgIcon('<circle cx="12" cy="8" r="3.6" fill="#fff"/><path d="M5 20c1.2-3.6 3.8-5.2 7-5.2s5.8 1.6 7 5.2" fill="#fff"/>'),
-    makanan: svgIcon('<path d="M4 17a8 8 0 0 1 16 0" fill="#fff"/><path d="M2.5 20h19" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="6.5" r="1.8" fill="#fff"/>'),
-    paket: svgIcon('<path d="M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3Z" fill="#fff" opacity=".4"/><path d="M12 3 20 7.5 12 12 4 7.5 12 3Zm0 9v9" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>'),
-    belanja: svgIcon('<path d="M5 8h14l-1.2 12a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z" fill="#fff" opacity=".45"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>')
-  };
-
-  /* ================= Mesin idle ================= */
-  function newOrder(slot){
-    var d = derived();
-    slot.type = ORDER_TYPES[(Math.random() * ORDER_TYPES.length) | 0];
-    slot.premium = Math.random() < d.premiumChance;
-    slot.phase = "wait";
-    slot.t = 0;
-    slot.gapDur = d.gap * (0.7 + Math.random() * 0.6);
-    slot.travelDur = d.travel * (0.85 + Math.random() * 0.3);
-    slot.lane = (Math.random() * 3) | 0;
-  }
-  function ensureSlots(){
-    var d = derived();
-    while (S.slots.length < d.slots){
-      var slot = {};
-      newOrder(slot);
-      slot.t = Math.random() * slot.gapDur; // stagger awal
-      S.slots.push(slot);
-    }
-    while (S.slots.length > d.slots) S.slots.pop();
-  }
-  function completeOrder(slot, slotIndex, silent){
-    var d = derived();
-    var fare = d.fareBase * slot.type.mult * (0.9 + Math.random() * 0.25);
-    if (slot.premium) fare *= 2;
-    var tip = 0;
-    if (Math.random() < d.tipsChance){
-      tip = fare * d.tipFrac * (0.7 + Math.random() * 0.8);
-      S.tipsCount++;
-    }
-    var total = Math.round((fare + tip) / 100) * 100;
-    S.money += total;
-    S.totalEarned += total;
-    S.totalOrders++;
-    gainXp(slot.premium ? 22 : 12);
-    if (!silent){
-      var pos = slotScreenPos(slotIndex);
-      popup(pos.x, pos.y - 56, "+" + fmtRp(total), slot.premium ? "#ffd94d" : "#8ee63a");
-      burst(pos.x, pos.y - 30, slot.premium ? ["#ffc61a","#ff7a1a","#fff"] : ["#00a651","#8ee63a","#ffc61a"], slot.premium ? 18 : 10, 150);
-      if (tip > 0){
-        addFeed(ICON.tips, "#e84393", slot.type.short + " selesai · tips " + fmtRp(tip), total, true);
-        sfx.tip();
-      } else {
-        addFeed(TYPE_ICON[slot.type.id], slot.type.color,
-          (slot.premium ? "Premium · " : "") + slot.type.label + " selesai", total, false);
-        sfx.order();
-      }
-      if (slot.premium) toast("Order premium selesai! Tarif 2x");
-    }
-    checkAchievements();
-    newOrder(slot);
-  }
-  function gainXp(amount){
-    S.xp += amount;
-    while (S.xp >= xpNeeded(S.level)){
-      S.xp -= xpNeeded(S.level);
-      S.level++;
-      var bonus = 25000 * S.level;
-      S.money += bonus;
-      S.totalEarned += bonus;
-      toast("Naik level " + S.level + "! Bonus " + fmtRp(bonus));
-      addFeed(ICON.star, "#e0a800", "Naik level " + S.level + " · " + levelTitle(S.level), bonus, true);
-      sfx.level();
-      burst(player.x, playerY() - 60, ["#ffc61a","#8ee63a","#ff7a1a","#fff"], 26, 220);
-      el.liveStatus.textContent = "Naik ke level " + S.level + ". Bonus " + fmtRp(bonus) + ".";
-    }
-  }
-  function checkAchievements(){
-    ACHIEVEMENTS.forEach(function(a){
-      if (!S.achDone[a.id] && a.get(S) >= a.target){
-        S.achDone[a.id] = true;
-        S.money += a.reward;
-        S.totalEarned += a.reward;
-        toast("Pencapaian: " + a.label + " · +" + fmtRp(a.reward));
-        addFeed(ICON.check, "#b97d00", "Pencapaian · " + a.label, a.reward, true);
-        sfx.ach();
-        renderAchievements();
-      }
-    });
-  }
-  function tickIdle(dt){
-    ensureSlots();
-    S.slots.forEach(function(slot, i){
-      slot.t += dt;
-      if (slot.phase === "wait" && slot.t >= slot.gapDur){
-        slot.phase = "travel"; slot.t = 0;
-      } else if (slot.phase === "travel" && slot.t >= slot.travelDur){
-        completeOrder(slot, i, false);
-      }
-    });
-  }
-  function grantAway(seconds){
-    // Penghasilan selama tab ditinggal: simulasi ringkas, maks 2 jam
-    var capped = Math.min(seconds, 7200);
-    var d = derived();
-    var orders = Math.floor(capped / d.cycle) * d.slots;
-    if (orders < 3) return;
-    var earned = 0;
-    for (var i = 0; i < orders; i++){
-      var slot = S.slots[0] || {};
-      slot.type = ORDER_TYPES[(Math.random() * ORDER_TYPES.length) | 0];
-      slot.premium = Math.random() < d.premiumChance;
-      var before = S.money;
-      // hitung tanpa efek visual: pakai slot sementara
-      var fare = d.fareBase * slot.type.mult * (0.9 + Math.random() * 0.25) * (slot.premium ? 2 : 1);
-      var tip = Math.random() < d.tipsChance ? fare * d.tipFrac : 0;
-      if (tip > 0) S.tipsCount++;
-      var total = Math.round((fare + tip) / 100) * 100;
-      S.money += total; S.totalEarned += total; S.totalOrders++;
-      earned += total;
-      S.xp += 12;
-      while (S.xp >= xpNeeded(S.level)){ S.xp -= xpNeeded(S.level); S.level++; }
-    }
-    ensureSlots();
-    S.slots.forEach(function(s){ newOrder(s); });
-    toast("Selama kamu pergi: " + fmtNum(orders) + " order · +" + fmtRp(earned));
-    addFeed(ICON.turbo, "#e85d04", "Penghasilan saat ditinggal (" + fmtNum(orders) + " order)", earned, true);
-    checkAchievements();
-    refreshAll();
-  }
-
-  /* ================= Upgrade ================= */
-  function skillCost(sk, fromLevel, count){
-    var total = 0;
-    for (var i = 0; i < count; i++)
-      total += sk.baseCost * Math.pow(sk.growth, fromLevel + i);
-    return Math.round(total / 500) * 500;
-  }
-  function buyPlan(sk){
-    var lvl = S.levels[sk.id];
-    var room = sk.max - lvl;
-    if (room <= 0) return { count:0, cost:0, maxed:true };
-    if (buyMode === "max"){
-      var count = 0, cost = 0;
-      while (count < room){
-        var next = skillCost(sk, lvl + count, 1);
-        if (cost + next > S.money) break;
-        cost += next; count++;
-        if (count >= 200) break;
-      }
-      if (count === 0) return { count:0, cost:skillCost(sk, lvl, 1), maxed:false };
-      return { count:count, cost:cost, maxed:false };
-    }
-    var n = Math.min(buyMode, room);
-    return { count:n, cost:skillCost(sk, lvl, n), maxed:false };
-  }
-  function buy(sk, cardEl){
-    var plan = buyPlan(sk);
-    if (plan.maxed || plan.count === 0 || S.money < plan.cost) return;
-    S.money -= plan.cost;
-    S.levels[sk.id] += plan.count;
-    S.totalUpgrades += plan.count;
-    ensureSlots();
-    sfx.buy();
-    cardEl.classList.remove("bought");
-    void cardEl.offsetWidth;
-    cardEl.classList.add("bought");
-    toast(sk.name + " naik ke Lv " + S.levels[sk.id] + "!");
-    el.liveStatus.textContent = sk.name + " sekarang level " + S.levels[sk.id] + ".";
-    checkAchievements();
-    saveGame();
-    refreshAll();
-  }
-
-  /* ================= Render DOM ================= */
-  var skillRefs = {};
-  function buildSkills(){
-    el.skillList.innerHTML = "";
-    SKILLS.forEach(function(sk){
-      var card = document.createElement("article");
-      card.className = "skill";
-      card.innerHTML =
-        '<div class="tile" style="background:' + sk.color + '">' + sk.icon + '</div>' +
-        '<div class="body">' +
-          '<div class="name-row"><h3>' + sk.name + '</h3><span class="lvl"></span></div>' +
-          '<p class="desc">' + sk.desc + '</p>' +
-          '<div class="effect"></div>' +
-        '</div>' +
-        '<button type="button" class="buy" aria-label="Upgrade ' + sk.name + '">' +
-          '<span class="b-t">Upgrade</span><span class="b-c"></span>' +
-        '</button>';
-      var btn = card.querySelector(".buy");
-      btn.addEventListener("click", function(){ initAudio(); buy(sk, card); });
-      el.skillList.appendChild(card);
-      skillRefs[sk.id] = {
-        card: card, btn: btn,
-        lvl: card.querySelector(".lvl"),
-        effect: card.querySelector(".effect"),
-        buyTitle: card.querySelector(".b-t"),
-        buyCost: card.querySelector(".b-c")
-      };
-    });
-  }
-  function refreshSkills(){
-    SKILLS.forEach(function(sk){
-      var r = skillRefs[sk.id];
-      var lvl = S.levels[sk.id];
-      var plan = buyPlan(sk);
-      r.lvl.textContent = "Lv " + lvl + (sk.max < 900 ? " / " + sk.max : "");
-      if (plan.maxed){
-        r.effect.innerHTML = sk.effect(lvl) + ' <span class="next">· sudah maks</span>';
-        r.buyTitle.textContent = "MAKS";
-        r.buyCost.textContent = "Level tertinggi";
-        r.btn.disabled = true;
-        r.btn.classList.remove("afford");
-      } else {
-        var step = Math.max(1, plan.count);
-        r.effect.innerHTML = sk.effect(lvl) +
-          ' <span class="arrow">&rarr;</span> <span class="next">' + sk.effect(lvl + step) + '</span>';
-        r.buyTitle.textContent = "Upgrade" + (step > 1 ? " x" + step : "");
-        r.buyCost.textContent = fmtRp(plan.cost);
-        var can = plan.count > 0 && S.money >= plan.cost;
-        r.btn.disabled = !can;
-        r.btn.classList.toggle("afford", can);
-        r.btn.setAttribute("aria-label",
-          "Upgrade " + sk.name + " " + step + " level seharga " + fmtRp(plan.cost) +
-          (can ? "" : ", Rupiah belum cukup"));
-      }
-    });
-  }
-  function renderAchievements(){
-    el.achGrid.innerHTML = ACHIEVEMENTS.map(function(a){
-      var done = !!S.achDone[a.id];
-      return '<span class="ach' + (done ? " done" : "") + '">' +
-        (done ? ICON.check : ICON.lock) + a.label + '</span>';
-    }).join("");
-    var next = null;
-    for (var i = 0; i < ACHIEVEMENTS.length; i++)
-      if (!S.achDone[ACHIEVEMENTS[i].id]){ next = ACHIEVEMENTS[i]; break; }
-    if (!next){
-      el.targetBox.innerHTML = '<p class="sub">Semua target tercapai. Kamu legenda jalanan sejati!</p>';
-      return;
-    }
-    var cur = Math.min(next.get(S), next.target);
-    var pct = Math.min(100, cur / next.target * 100);
-    var curTxt = next.target >= 10000 ? fmtRp(cur) : fmtNum(cur);
-    var tgtTxt = next.target >= 10000 ? fmtRp(next.target) : fmtNum(next.target);
-    el.targetBox.innerHTML =
-      '<div class="target-row"><span class="tt">' + next.label + '</span>' +
-      '<span class="tp">' + curTxt + ' / ' + tgtTxt + '</span></div>' +
-      '<div class="bar gold"><div style="width:' + pct + '%"></div></div>' +
-      '<p class="sub">Hadiah: <span class="reward">' + fmtRp(next.reward) + '</span></p>';
-  }
-  function refreshHud(){
-    var d = derived();
-    el.moneyVal.textContent = fmtRp(S.money);
-    el.rateVal.textContent = "+" + fmtRpShort(d.perMin) + " / menit";
-    el.levelBadge.textContent = S.level;
-    el.levelTitle.textContent = levelTitle(S.level);
-    el.activeVal.textContent = d.slots + " order aktif";
-    el.ratingVal.textContent = d.rating.toFixed(2).replace(".", ",");
-    el.statOrders.textContent = fmtNum(S.totalOrders);
-    el.statEarned.textContent = fmtRpShort(S.totalEarned);
-    el.statPerMin.textContent = fmtRpShort(d.perMin);
-    el.statRating.textContent = d.rating.toFixed(2).replace(".", ",");
-    el.xpTitle.innerHTML = "Level " + S.level + " &middot; " + levelTitle(S.level);
-    el.xpNum.textContent = fmtNum(S.xp) + " / " + fmtNum(xpNeeded(S.level)) + " XP";
-    el.xpBar.style.width = Math.min(100, S.xp / xpNeeded(S.level) * 100) + "%";
-  }
-  function refreshAll(){
-    refreshHud();
-    refreshSkills();
-    renderAchievements();
-  }
-
-  /* ================= Canvas: jalanan kota ================= */
-  var W = 0, H = 0;
-  var roadOffset = 0;
-  var vehicles = [], particles = [], popups = [];
-  var vehicleTimer = 1;
-  var player = { lane:1, x:0, targetX:0, tilt:0, bob:0 };
-  var buildings = { left:[], right:[] };
-  var SIGNS = ["WARTEG","KOPI","BENGKEL","PASAR","TOKO","SEKOLAH","LAUNDRY","BAKSO","SALON","APOTEK"];
-  var BLDG_COLORS = ["#ffd9a0","#ffb3ab","#a8ddb5","#a5c8ec","#f7e3a1","#d9c2ec","#ffc7dd","#b8e6e0"];
-  var CAR_COLORS = ["#e74c3c","#3498db","#f39c12","#9b59b6","#ecf0f1","#e67e22","#1abc9c","#fd79a8"];
-
-  function laneW(){ return (W * 0.44) / 3; }
-  function roadX(){ return W * 0.28; }
-  function laneCenter(i){ return roadX() + laneW() * (i + 0.5); }
-  function unit(){ return laneW() / 92; }
-  function playerY(){ return H - Math.max(96, H * 0.24); }
-  function slotScreenPos(i){
-    if (i === 0) return { x: player.x, y: playerY() };
-    var lanes = [0, 2, 0, 2, 1];
-    return { x: laneCenter(lanes[(i - 1) % lanes.length]),
-             y: playerY() + (58 + Math.floor((i - 1) / 2) * 62) * unit() };
-  }
-
-  function resize(){
-    var r = stage.getBoundingClientRect();
-    var DPR = Math.min(window.devicePixelRatio || 1, 2);
-    W = Math.max(280, r.width); H = Math.max(240, r.height);
-    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    player.targetX = laneCenter(player.lane);
-    if (!player.x) player.x = player.targetX;
-    seedBuildings();
-  }
-  function makeBuilding(y){
-    var h = 80 + Math.random() * 100;
-    return { y:y, h:h, c:BLDG_COLORS[(Math.random()*BLDG_COLORS.length)|0],
-      sign: Math.random() < 0.55 ? SIGNS[(Math.random()*SIGNS.length)|0] : null,
-      awning:["#e74c3c","#00a651","#f39c12","#3498db"][(Math.random()*4)|0] };
-  }
-  function seedBuildings(){
-    ["left","right"].forEach(function(side){
-      if (buildings[side].length) return;
-      var y = -40;
-      while (y < H + 200){ var b = makeBuilding(y); buildings[side].push(b); y += b.h + 14; }
-    });
-  }
-
-  function burst(x, y, colors, n, power){
-    if (reduced) n = Math.ceil(n / 3);
-    for (var i = 0; i < n; i++){
-      var a = Math.random() * Math.PI * 2, v = (0.3 + Math.random() * 0.7) * (power || 150);
-      particles.push({ x:x, y:y, vx:Math.cos(a)*v, vy:Math.sin(a)*v - 60,
-        life:.55 + Math.random()*.4, age:0, r:2.5 + Math.random()*4,
-        c:colors[(Math.random()*colors.length)|0] });
-    }
-  }
-  function popup(x, y, text, color){
-    popups.push({ x:x, y:y, text:text, color:color || "#fff", age:0 });
-  }
-
-  function updateScene(dt){
-    var d = derived();
-    var roadSpeed = 190 + Math.min(330, d.speedMult * 95);
-    roadOffset = (roadOffset + roadSpeed * dt) % 100000;
-
-    ["left","right"].forEach(function(side){
-      var arr = buildings[side];
-      arr.forEach(function(b){ b.y += roadSpeed * dt; });
-      while (arr.length && arr[0].y > H + 60) arr.shift();
-      var last = arr[arr.length - 1];
-      var y = last ? last.y + last.h + 14 : -40;
-      while (y < H + 200){ var b = makeBuilding(y); arr.push(b); y += b.h + 14; }
-    });
-
-    // Kendaraan lain (hiasan lalu lintas, driver otomatis menghindar)
-    vehicleTimer -= dt;
-    if (vehicleTimer <= 0){
-      vehicleTimer = 1.1 + Math.random() * 1.6;
-      var lane = (Math.random() * 3) | 0;
-      var clear = vehicles.every(function(v){ return v.y > 130 * unit(); });
-      if (clear){
-        var types = ["car","car","bike","angkot","truck"];
-        var t = types[(Math.random() * types.length) | 0];
-        var u = unit();
-        var sizes = { car:[64,118], angkot:[66,128], truck:[68,168], bike:[36,78] };
-        vehicles.push({ type:t, lane:lane, x:laneCenter(lane), y:-110,
-          w:sizes[t][0]*u, h:sizes[t][1]*u,
-          own: t === "bike" ? .55 : t === "truck" ? .34 : .42,
-          color:CAR_COLORS[(Math.random()*CAR_COLORS.length)|0] });
-      }
-    }
-    for (var i = vehicles.length - 1; i >= 0; i--){
-      vehicles[i].y += roadSpeed * (1 - vehicles[i].own) * dt;
-      vehicles[i].x = laneCenter(vehicles[i].lane);
-      if (vehicles[i].y - vehicles[i].h / 2 > H + 80) vehicles.splice(i, 1);
-    }
-
-    // Driver otomatis: menuju jalur checkpoint, menghindar kendaraan di depan
-    var main = S.slots[0];
-    var desired = main && main.phase === "travel" ? main.lane : player.lane;
-    var py = playerY();
-    var danger = vehicles.some(function(v){
-      return v.lane === desired && v.y > py - 190 * unit() && v.y < py - 30 * unit();
-    });
-    if (danger){
-      var options = [0,1,2].filter(function(l){
-        return l !== desired && !vehicles.some(function(v){
-          return v.lane === l && v.y > py - 190 * unit() && v.y < py + 40 * unit();
-        });
-      });
-      if (options.length) desired = options[0];
-    }
-    player.lane = desired;
-    player.targetX = laneCenter(desired);
-    var dx = player.targetX - player.x;
-    player.x += dx * Math.min(1, dt * 6.5);
-    player.tilt += ((Math.max(-1, Math.min(1, dx / 60)) * 0.34) - player.tilt) * Math.min(1, dt * 8);
-    player.bob += dt * 13;
-
-    // Asap knalpot (+ api turbo)
-    if (Math.random() < 0.6){
-      var turbo = S.levels.turbo > 0;
-      particles.push({ x:player.x - 10*unit(), y:py + 46*unit(),
-        vx:(Math.random()-.5)*22, vy:80 + Math.random()*60,
-        life: turbo ? .32 : .5, age:0, r:(turbo ? 4.5 : 3) + Math.random()*4,
-        c: turbo ? "rgba(255,150,40,.85)" : "rgba(255,255,255,.75)", smoke:true });
-    }
-    for (var p = particles.length - 1; p >= 0; p--){
-      var pt = particles[p];
-      pt.age += dt;
-      pt.x += pt.vx * dt; pt.y += pt.vy * dt + roadSpeed * dt * 0.3;
-      if (!pt.smoke) pt.vy += 300 * dt;
-      if (pt.age >= pt.life) particles.splice(p, 1);
-    }
-    for (var q = popups.length - 1; q >= 0; q--){
-      popups[q].age += dt; popups[q].y -= dt * 52;
-      if (popups[q].age > 1.1) popups.splice(q, 1);
-    }
-  }
-
-  function rr(x, y, w, h, r){
-    r = Math.min(r, w/2, h/2);
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  }
-  function shadow(x, y, w, h){
-    ctx.fillStyle = "rgba(0,0,0,.22)";
-    ctx.beginPath();
-    ctx.ellipse(x + 3, y + h * 0.42, w * 0.52, h * 0.16, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-
-  function drawIndonesiaMap(){
-    // Laut + peta Indonesia bergaya kartun (bentuk disederhanakan)
-    var sea=ctx.createLinearGradient(0,0,0,H);
-    sea.addColorStop(0,"#aee3f5"); sea.addColorStop(1,"#6fc3e7");
-    ctx.fillStyle=sea; ctx.fillRect(0,0,W,H);
-    ctx.strokeStyle="rgba(255,255,255,.35)"; ctx.lineWidth=2;
-    for(var wy=18;wy<H;wy+=54){ctx.beginPath();
-      for(var wx=0;wx<=W;wx+=28)ctx.lineTo(wx,wy+Math.sin((wx+roadOffset*.4)/46)*4);
-      ctx.stroke();}
-    function island(pts,color){
-      ctx.beginPath();
-      pts.forEach(function(pt,i){var x=pt[0]*W,y=pt[1]*H;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
-      ctx.closePath();
-      ctx.fillStyle="rgba(0,0,0,.14)";ctx.save();ctx.translate(3,5);ctx.fill();ctx.restore();
-      ctx.fillStyle=color;ctx.fill();
-      ctx.strokeStyle="rgba(46,125,50,.55)";ctx.lineWidth=2;ctx.stroke();
-    }
-    var land="#8fd694",land2="#7ccb82";
-    island([[.04,.10],[.13,.06],[.20,.14],[.23,.27],[.18,.40],[.10,.46],[.05,.34],[.03,.20]],land); // Sumatra
-    island([[.30,.08],[.46,.05],[.55,.13],[.53,.27],[.42,.34],[.31,.29],[.27,.17]],land2); // Kalimantan
-    island([[.16,.58],[.34,.54],[.52,.56],[.58,.62],[.50,.68],[.28,.68],[.17,.64]],land); // Jawa
-    island([[.62,.16],[.70,.10],[.74,.20],[.80,.14],[.84,.22],[.76,.30],[.82,.40],[.74,.46],[.68,.36],[.60,.30]],land2); // Sulawesi
-    island([[.60,.60],[.66,.58],[.68,.63],[.61,.65]],land); // Bali
-    island([[.70,.58],[.80,.55],[.88,.60],[.84,.66],[.72,.65]],land2); // Nusa Tenggara
-    island([[.86,.22],[.97,.18],[.99,.30],[.93,.42],[.85,.36],[.83,.28]],land); // Papua
-    island([[.24,.48],[.28,.47],[.29,.51],[.25,.52]],land2);
-    island([[.57,.42],[.61,.41],[.62,.45],[.58,.46]],land);
-    // Rute antar kota
-    var cities=[["Medan",.10,.20],["Jakarta",.27,.60],["Surabaya",.50,.60],
-      ["Balikpapan",.47,.22],["Makassar",.70,.40],["Denpasar",.63,.63],["Jayapura",.94,.27]];
-    ctx.strokeStyle="rgba(230,51,41,.75)";ctx.lineWidth=3;ctx.setLineDash([8,7]);
-    ctx.lineDashOffset=-roadOffset*.08;ctx.beginPath();
-    cities.forEach(function(c,i){var x=c[1]*W,y=c[2]*H;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
-    ctx.stroke();ctx.setLineDash([]);
-    ctx.font="700 "+Math.max(10,W*.026)+"px system-ui,sans-serif";ctx.textAlign="center";
-    cities.forEach(function(c){
-      var x=c[1]*W,y=c[2]*H;
-      ctx.fillStyle="#e63329";ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x,y,2.2,0,Math.PI*2);ctx.fill();
-      ctx.lineWidth=3;ctx.strokeStyle="rgba(255,255,255,.85)";
-      ctx.strokeText(c[0],x,y-10);ctx.fillStyle="#14425c";ctx.fillText(c[0],x,y-10);
-    });
-    ctx.font="800 "+Math.max(11,W*.03)+"px system-ui,sans-serif";
-    ctx.fillStyle="rgba(20,66,92,.55)";
-    ctx.fillText("SUMATRA",.12*W,.50*H);ctx.fillText("KALIMANTAN",.41*W,.12*H);
-    ctx.fillText("JAWA",.36*W,.74*H);ctx.fillText("SULAWESI",.72*W,.52*H);
-    ctx.fillText("PAPUA",.92*W,.48*H);
-  }
-
-  function drawBackground(){
-    var rx = roadX(), rw = W * 0.44, u = unit();
-    drawIndonesiaMap();
-    ctx.fillStyle = "#e8e2d4";
-    ctx.fillRect(rx - 16*u, 0, 16*u, H);
-    ctx.fillRect(rx + rw, 0, 16*u, H);
-    ctx.strokeStyle = "rgba(0,0,0,.09)"; ctx.lineWidth = 2;
-    var tile = 46 * u, off = roadOffset % tile;
-    ctx.beginPath();
-    for (var y = -tile + off; y < H; y += tile){
-      ctx.moveTo(rx - 16*u, y); ctx.lineTo(rx, y);
-      ctx.moveTo(rx + rw, y); ctx.lineTo(rx + rw + 16*u, y);
-    }
-    ctx.stroke();
-    var treeGap = 185 * u, toff = roadOffset % treeGap;
-    for (var ty = -treeGap + toff; ty < H + treeGap; ty += treeGap){
-      drawTree(rx - 8*u, ty + 40*u, u);
-      drawTree(rx + rw + 8*u, ty + 130*u, u);
-    }
-    
-    
-    var grad = ctx.createLinearGradient(rx, 0, rx + rw, 0);
-    grad.addColorStop(0, "rgba(74,80,88,.88)"); grad.addColorStop(.5, "rgba(86,94,104,.88)"); grad.addColorStop(1, "rgba(69,75,83,.88)");
-    ctx.fillStyle = grad; ctx.fillRect(rx, 0, rw, H);
-    ctx.fillStyle = "#f5f5f0";
-    ctx.fillRect(rx + 4*u, 0, 4*u, H);
-    ctx.fillRect(rx + rw - 8*u, 0, 4*u, H);
-    var zebraGap = 1050 * u, zoff = roadOffset % zebraGap;
-    ctx.fillStyle = "rgba(255,255,255,.32)";
-    for (var zx = rx + 14*u; zx < rx + rw - 20*u; zx += 34*u)
-      ctx.fillRect(zx, zoff - zebraGap + 60*u, 20*u, 64*u);
-    ctx.fillStyle = "#ffd94d";
-    var dashGap = 76*u, doff = roadOffset % dashGap;
-    [1, 2].forEach(function(i){
-      var x = rx + laneW() * i - 3*u;
-      for (var dy = -dashGap + doff; dy < H; dy += dashGap){ rr(x, dy, 6*u, 44*u, 3*u); ctx.fill(); }
-    });
-  }
-  function drawTree(x, y, u){
-    ctx.fillStyle = "rgba(0,0,0,.15)";
-    ctx.beginPath(); ctx.ellipse(x+3, y+8*u, 13*u, 5*u, 0, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = "#2e9e4f";
-    ctx.beginPath(); ctx.arc(x, y, 14*u, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = "#43c465";
-    ctx.beginPath(); ctx.arc(x - 4*u, y - 4*u, 9*u, 0, Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(x + 5*u, y + 3*u, 8*u, 0, Math.PI*2); ctx.fill();
-  }
-  function drawBuildings(side, x, w){
-    if (w < 26) return;
-    buildings[side].forEach(function(b){
-      ctx.fillStyle = "rgba(0,0,0,.16)";
-      rr(x + 3, b.y + 5, w - 4, b.h, 8); ctx.fill();
-      ctx.fillStyle = b.c;
-      rr(x, b.y, w - 4, b.h, 8); ctx.fill();
-      ctx.fillStyle = "rgba(120,72,40,.55)";
-      rr(x, b.y, w - 4, Math.min(20, b.h * .22), 8); ctx.fill();
-      ctx.fillStyle = "rgba(70,110,140,.65)";
-      var cols = Math.max(1, Math.floor(w / 30));
-      for (var c = 0; c < cols; c++)
-        for (var rI = 0; rI < Math.floor((b.h - 34) / 30); rI++)
-          ctx.fillRect(x + 8 + c * 28, b.y + 28 + rI * 30, 16, 18);
-      if (b.sign && w > 44){
-        var sw = Math.min(w - 10, 74), sx = side === "left" ? x + w - sw - 6 : x + 2;
-        ctx.fillStyle = b.awning;
-        rr(sx, b.y + b.h - 34, sw, 24, 6); ctx.fill();
-        ctx.fillStyle = "#fff";
-        ctx.font = "800 " + Math.min(13, sw / b.sign.length * 1.7) + "px system-ui, sans-serif";
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(b.sign, sx + sw/2, b.y + b.h - 21);
-      }
-    });
-  }
-
-  function drawVehicle(e){
-    var u = unit();
-    ctx.save(); ctx.translate(e.x, e.y);
-    shadow(0, 0, e.w, e.h);
-    if (e.type === "bike"){
-      drawBikeBody(u, e.color, "#334155", false);
-    } else {
-      var body = e.type === "angkot" ? "#f5b301" : e.type === "truck" ? "#dfe6ec" : e.color;
-      ctx.fillStyle = "#22262b";
-      [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(s){
-        rr(s[0]*e.w/2 - 5*u, s[1]*(e.h/2 - 22*u) - 11*u, 10*u, 22*u, 4*u); ctx.fill();
-      });
-      ctx.fillStyle = body; rr(-e.w/2, -e.h/2, e.w, e.h, 14*u); ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,.18)"; rr(-e.w/2, -e.h/2, e.w, e.h*0.16, 14*u); ctx.fill();
-      if (e.type === "truck"){
-        ctx.fillStyle = "#b8c4cf"; rr(-e.w/2 + 5*u, -e.h/2 + 6*u, e.w - 10*u, e.h * .62, 6*u); ctx.fill();
-        ctx.strokeStyle = "rgba(0,0,0,.14)"; ctx.lineWidth = 2;
-        for (var li = 1; li < 5; li++){
-          ctx.beginPath();
-          ctx.moveTo(-e.w/2 + 8*u, -e.h/2 + 6*u + li * e.h * .124);
-          ctx.lineTo(e.w/2 - 8*u, -e.h/2 + 6*u + li * e.h * .124); ctx.stroke();
-        }
-        ctx.fillStyle = "#3e7cb1"; rr(-e.w/2 + 4*u, e.h*0.16, e.w - 8*u, e.h*0.3, 10*u); ctx.fill();
-        ctx.fillStyle = "#bfe3f2"; rr(-e.w/2 + 9*u, e.h*0.34, e.w - 18*u, 16*u, 5*u); ctx.fill();
-      } else {
-        ctx.fillStyle = "#a8d8ea"; rr(-e.w/2 + 7*u, e.h*0.2, e.w - 14*u, 20*u, 6*u); ctx.fill();
-        ctx.fillStyle = "rgba(0,0,0,.16)"; rr(-e.w/2 + 6*u, -e.h*0.22, e.w - 12*u, e.h*0.4, 10*u); ctx.fill();
-        ctx.fillStyle = "#a8d8ea"; rr(-e.w/2 + 8*u, -e.h*0.34, e.w - 16*u, 15*u, 5*u); ctx.fill();
-        if (e.type === "angkot"){
-          ctx.fillStyle = "#067a3a"; ctx.fillRect(-e.w/2, -6*u, e.w, 13*u);
-          ctx.fillStyle = "#fff";
-          ctx.font = "900 " + 11*u + "px system-ui, sans-serif";
-          ctx.textAlign = "center"; ctx.textBaseline = "middle";
-          ctx.fillText("ANGKOT", 0, 1*u);
-        }
-      }
-      ctx.fillStyle = "#fff7cc";
-      rr(-e.w/2 + 6*u, e.h/2 - 9*u, 13*u, 7*u, 3*u); ctx.fill();
-      rr(e.w/2 - 19*u, e.h/2 - 9*u, 13*u, 7*u, 3*u); ctx.fill();
-      ctx.fillStyle = "#e03131";
-      rr(-e.w/2 + 6*u, -e.h/2 + 2*u, 13*u, 6*u, 3*u); ctx.fill();
-      rr(e.w/2 - 19*u, -e.h/2 + 2*u, 13*u, 6*u, 3*u); ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  function drawBikeBody(u, bikeColor, jacketColor, isPlayer){
-    ctx.fillStyle = "#1c1f24";
-    rr(-5*u, -46*u, 10*u, 26*u, 5*u); ctx.fill();
-    rr(-5*u, 22*u, 10*u, 26*u, 5*u); ctx.fill();
-    ctx.fillStyle = bikeColor;
-    rr(-11*u, -34*u, 22*u, 62*u, 10*u); ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,.25)";
-    rr(-11*u, -34*u, 22*u, 14*u, 8*u); ctx.fill();
-    ctx.strokeStyle = "#2b2f36"; ctx.lineWidth = 4.5*u; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(-24*u, -30*u); ctx.lineTo(24*u, -30*u); ctx.stroke();
-    ctx.fillStyle = "#2b2f36";
-    ctx.beginPath(); ctx.arc(-27*u, -37*u, 5.5*u, 0, Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(27*u, -37*u, 5.5*u, 0, Math.PI*2); ctx.fill();
-    ctx.strokeStyle = jacketColor; ctx.lineWidth = 10*u;
-    ctx.beginPath(); ctx.moveTo(-13*u, -8*u); ctx.lineTo(-22*u, -29*u); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(13*u, -8*u); ctx.lineTo(22*u, -29*u); ctx.stroke();
-    ctx.fillStyle = jacketColor;
-    rr(-17*u, -16*u, 34*u, 40*u, 13*u); ctx.fill();
-    if (isPlayer){
-      ctx.fillStyle = "#d8f26e"; ctx.fillRect(-17*u, 6*u, 34*u, 6*u);
-      ctx.fillStyle = "#fff";
-      ctx.font = "900 " + 10*u + "px system-ui, sans-serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("OJOL", 0, -4*u);
-    }
-    ctx.fillStyle = "#263238";
-    rr(-19*u, 12*u, 10*u, 24*u, 5*u); ctx.fill();
-    rr(9*u, 12*u, 10*u, 24*u, 5*u); ctx.fill();
-    ctx.fillStyle = isPlayer ? "#00a651" : "#f1f5f9";
-    ctx.beginPath(); ctx.arc(0, -22*u, 14.5*u, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = isPlayer ? "#fff" : "#94a3b8";
-    ctx.beginPath(); ctx.arc(0, -22*u, 14.5*u, Math.PI*1.08, Math.PI*1.92); ctx.fill();
-    ctx.fillStyle = "rgba(20,40,60,.85)";
-    rr(-11*u, -31*u, 22*u, 7*u, 3.5*u); ctx.fill();
-  }
-  function drawOjol(x, y, scale, tilt, carrying){
-    var u = unit() * scale;
-    ctx.save();
-    ctx.translate(x, y + Math.sin(player.bob + x) * 1.5 * u);
-    ctx.rotate(tilt || 0);
-    shadow(0, 6*u, 56*u, 104*u);
-    drawBikeBody(u, "#14532d", "#00a651", true);
-    ctx.fillStyle = "#067a3a"; rr(-19*u, 26*u, 38*u, 30*u, 7*u); ctx.fill();
-    ctx.strokeStyle = "#045c2c"; ctx.lineWidth = 2.5*u;
-    rr(-19*u, 26*u, 38*u, 30*u, 7*u); ctx.stroke();
-    ctx.fillStyle = "#fff";
-    ctx.beginPath(); ctx.arc(0, 41*u, 9*u, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = "#00a651";
-    ctx.font = "900 " + 11*u + "px system-ui, sans-serif";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("O", 0, 42*u);
-    if (carrying){
-      ctx.fillStyle = "#f4c97a";
-      rr(-11*u, 16*u, 22*u, 16*u, 4*u); ctx.fill();
-      ctx.fillStyle = "#d99a3d"; ctx.fillRect(-11*u, 16*u, 22*u, 5*u);
-    }
-    ctx.restore();
-  }
-
-  function drawCheckpoint(){
-    var main = S.slots[0];
-    if (!main) return;
-    var u = unit(), py = playerY();
-    if (main.phase === "wait"){
-      // Menunggu orderan masuk
-      var label = "Menunggu orderan";
-      ctx.font = "800 " + 15*u + "px system-ui, sans-serif";
-      var w = ctx.measureText(label).width + 52*u;
-      var x = W/2 - w/2, y = 52*u;
-      ctx.fillStyle = "rgba(6,46,26,.78)";
-      rr(x, y, w, 32*u, 16*u); ctx.fill();
-      ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
-      ctx.fillText(label, x + 14*u, y + 17*u);
-      var dots = 1 + Math.floor(performance.now() / 400) % 3;
-      ctx.fillStyle = "#8ee63a";
-      for (var i = 0; i < dots; i++){
-        ctx.beginPath();
-        ctx.arc(x + w - 30*u + i * 10*u, y + 16*u, 3*u, 0, Math.PI*2); ctx.fill();
-      }
-      return;
-    }
-    var prog = Math.min(1, main.t / main.travelDur);
-    var cx = laneCenter(main.lane);
-    var cy = 70*u + (py - 84*u - 70*u) * prog;
-    var bounce = Math.abs(Math.sin(performance.now() / 260)) * 7 * u;
-    // Garis rute putus-putus ke driver
-    ctx.strokeStyle = main.premium ? "rgba(255,198,26,.9)" : "rgba(142,230,58,.85)";
-    ctx.lineWidth = 3.5*u; ctx.setLineDash([8*u, 8*u]);
-    ctx.lineDashOffset = -roadOffset * 0.6;
-    ctx.beginPath(); ctx.moveTo(cx, cy + 26*u); ctx.lineTo(player.x, py - 52*u); ctx.stroke();
-    ctx.setLineDash([]);
-    // Pin tujuan
-    ctx.save(); ctx.translate(cx, cy - bounce);
-    shadow(0, 30*u, 44*u, 30*u);
-    ctx.fillStyle = main.premium ? "#f39c12" : main.type.color;
-    ctx.beginPath();
-    ctx.arc(0, 0, 25*u, Math.PI * 0.85, Math.PI * 2.15);
-    ctx.lineTo(0, 34*u); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#fff";
-    ctx.beginPath(); ctx.arc(0, -2*u, 17*u, 0, Math.PI*2); ctx.fill();
-    drawTypeGlyph(main.type.id, u, main.type.color);
-    // Cincin progres
-    ctx.strokeStyle = main.premium ? "#ffc61a" : "#8ee63a";
-    ctx.lineWidth = 4*u; ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.arc(0, -2*u, 21.5*u, -Math.PI/2, -Math.PI/2 + prog * Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-    // Label order
-    var text = (main.premium ? "PREMIUM · " : "") + main.type.label.toUpperCase();
-    ctx.font = "800 " + 13.5*u + "px system-ui, sans-serif";
-    var tw = ctx.measureText(text).width + 24*u;
-    var lx = Math.max(8, Math.min(W - tw - 8, cx - tw/2));
-    ctx.fillStyle = main.premium ? "#ffc61a" : "rgba(255,255,255,.95)";
-    rr(lx, cy - bounce - 58*u, tw, 26*u, 13*u); ctx.fill();
-    ctx.fillStyle = main.premium ? "#5c3d00" : "#045c2c";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(text, lx + tw/2, cy - bounce - 44*u);
-  }
-  function drawTypeGlyph(type, u, color){
-    ctx.fillStyle = color; ctx.strokeStyle = color;
-    if (type === "penumpang"){
-      ctx.beginPath(); ctx.arc(0, -8*u, 5*u, 0, Math.PI*2); ctx.fill();
-      ctx.beginPath(); ctx.arc(0, 9*u, 8*u, Math.PI, 0); ctx.fill();
-    } else if (type === "makanan"){
-      ctx.beginPath(); ctx.arc(0, 3*u, 10*u, Math.PI, 0); ctx.fill();
-      ctx.fillRect(-12*u, 3*u, 24*u, 3*u);
-      ctx.beginPath(); ctx.arc(0, -8*u, 2.6*u, 0, Math.PI*2); ctx.fill();
-    } else if (type === "paket"){
-      rr(-9*u, -10*u, 18*u, 18*u, 3*u); ctx.fill();
-      ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.4*u;
-      ctx.beginPath(); ctx.moveTo(0, -10*u); ctx.lineTo(0, 8*u); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-9*u, -4*u); ctx.lineTo(9*u, -4*u); ctx.stroke();
-    } else {
-      rr(-9*u, -6*u, 18*u, 15*u, 3*u); ctx.fill();
-      ctx.lineWidth = 3*u; ctx.lineCap = "round";
-      ctx.beginPath(); ctx.arc(0, -6*u, 6*u, Math.PI, 0); ctx.stroke();
-    }
-  }
-
-  function draw(){
-    drawBackground();
-    vehicles.forEach(drawVehicle);
-    drawCheckpoint();
-    // Driver pendamping (kapasitas order)
-    for (var i = S.slots.length - 1; i >= 1; i--){
-      var pos = slotScreenPos(i);
-      if (pos.y < H + 40)
-        drawOjol(pos.x, pos.y, 0.82, 0, S.slots[i] && S.slots[i].phase === "travel");
-    }
-    drawOjol(player.x, playerY(), 1, player.tilt, S.slots[0] && S.slots[0].phase === "travel");
-    particles.forEach(function(p){
-      ctx.globalAlpha = Math.max(0, 1 - p.age / p.life) * (p.smoke ? .55 : 1);
-      ctx.fillStyle = p.c;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r * (p.smoke ? 1 + p.age * 1.6 : 1), 0, Math.PI*2);
-      ctx.fill();
-    });
-    ctx.globalAlpha = 1;
-    popups.forEach(function(p){
-      ctx.globalAlpha = Math.max(0, 1 - p.age / 1.1);
-      ctx.font = "800 " + 20*unit() + "px system-ui, sans-serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.lineWidth = 5; ctx.strokeStyle = "rgba(4,46,26,.78)";
-      ctx.strokeText(p.text, p.x, p.y);
-      ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y);
-    });
-    ctx.globalAlpha = 1;
-  }
-
-  /* ================= Loop ================= */
-  var lastT = performance.now();
-  var hudTimer = 0;
-  var saveTimer = 0;
-  function frame(now){
-    var rawDt = (now - lastT) / 1000;
-    lastT = now;
-    if (rawDt > 12){
-      // Tab sempat ditinggal: beri penghasilan idle, jangan lompatkan animasi
-      grantAway(rawDt);
-    } else {
-      var dt = Math.min(0.05, rawDt);
-      tickIdle(dt);
-      updateScene(dt);
-    }
-    draw();
-    hudTimer += rawDt;
-    if (hudTimer > 0.15){
-      hudTimer = 0;
-      refreshHud();
-      refreshSkills();
-      renderAchievements();
-    }
-    saveTimer += rawDt;
-    if (saveTimer > 5){
-      saveTimer = 0;
-      saveGame();
-    }
-    requestAnimationFrame(frame);
-  }
-
-  /* ================= Kontrol UI ================= */
-  document.querySelectorAll(".segmented button").forEach(function(btn){
-    btn.addEventListener("click", function(){
-      document.querySelectorAll(".segmented button").forEach(function(b){
-        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
-      });
-      buyMode = btn.dataset.mode === "max" ? "max" : parseInt(btn.dataset.mode, 10);
-      refreshSkills();
-    });
+});
+function refresh(){
+  el('money').textContent=fmt(S.money);
+  el('income').textContent=fmt(incomePerSec())+'/dtk';
+  el('drivers').textContent=drivers()+' orang';
+  el('level').textContent=companyLevel();
+  UPGRADES.forEach(u=>{
+    el('meta-'+u.id).textContent='Level '+lvl(u.id)+(u.inc?' · +'+fmt(u.inc)+'/dtk':' · +'+Math.round(u.mult*100)+'% pendapatan');
+    const b=el('buy-'+u.id);b.textContent='Beli · '+fmt(cost(u));b.disabled=S.money<cost(u);
   });
-  el.soundBtn.addEventListener("click", function(){
-    muted = !muted;
-    el.soundBtn.innerHTML = muted ? ICON.soundOff : ICON.soundOn;
-    el.soundBtn.setAttribute("aria-label", muted ? "Nyalakan suara" : "Matikan suara");
-    if (!muted) initAudio();
-  });
-  var resetArmed = false, resetTimer = null;
-  el.resetBtn.addEventListener("click", function(){
-    if (!resetArmed){
-      resetArmed = true;
-      el.resetBtn.textContent = "Yakin? Semua progres hilang. Ketuk lagi untuk ulang.";
-      el.resetBtn.classList.add("confirm");
-      clearTimeout(resetTimer);
-      resetTimer = setTimeout(function(){
-        resetArmed = false;
-        el.resetBtn.textContent = "Ulang dari awal";
-        el.resetBtn.classList.remove("confirm");
-      }, 3500);
-      return;
-    }
-    clearTimeout(resetTimer);
-    resetArmed = false;
-    el.resetBtn.textContent = "Ulang dari awal";
-    el.resetBtn.classList.remove("confirm");
-    S = freshState();
-    feedItems = [];
-    el.feed.innerHTML = "";
-    ensureSlots();
-    saveGame();
-    toast("Mulai lagi dari awal, Bang!");
-    refreshAll();
-  });
-  window.addEventListener("resize", resize);
-  window.addEventListener("beforeunload", saveGame);
-  document.addEventListener("visibilitychange", function(){
-    if (document.visibilityState === "hidden") saveGame();
-  });
+}
+el('reset').onclick=()=>{if(confirm('Ulang perusahaan dari awal?')){
+  S={money:50000,levels:{},last:Date.now()};UPGRADES.forEach(u=>S.levels[u.id]=0);
+  save();refresh();syncScene();toast('Perusahaan baru dimulai!');}};
 
-  /* ================= Init ================= */
-  buildSkills();
-  resize();
-  player.x = laneCenter(1);
-  ensureSlots();
-  addFeed(ICON.turbo, "#00a651", "Driver mulai narik orderan", 0, false);
-  // Sembunyikan nominal +Rp 0 pada pesan pembuka
-  var firstAmt = el.feed.querySelector(".amt");
-  if (firstAmt) firstAmt.textContent = "Gas!";
-  refreshAll();
-  if (savedAwaySeconds > 60){
-    grantAway(savedAwaySeconds);
-    saveGame();
-  } else {
-    toast(S.totalOrders > 0 ? "Progresmu lanjut lagi, Bang!" : "Orderan pertama lagi dicari...");
+/* ============ Dunia 3D: peta Indonesia ============ */
+const stage=el('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x8fd3ee);
+scene.fog=new THREE.Fog(0x8fd3ee,60,130);
+const camera=new THREE.PerspectiveCamera(46,1,.1,300);
+scene.add(new THREE.HemisphereLight(0xffffff,0x3d7a52,.95));
+const sun=new THREE.DirectionalLight(0xffffff,1.6);
+sun.position.set(18,30,12);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-34;sun.shadow.camera.right=34;
+sun.shadow.camera.top=24;sun.shadow.camera.bottom=-24;
+scene.add(sun);
+
+const mat=(c,r=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+function box(parent,w,h,d,c,x,y,z){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));
+  m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+// Laut
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(220,140),mat(0x4db3e2,.6));
+sea.rotation.x=-Math.PI/2;sea.position.y=-.55;sea.receiveShadow=true;scene.add(sea);
+
+// Pulau-pulau (bentuk disederhanakan, koordinat peta x,z)
+const ISLANDS=[
+ {name:'Sumatra', c:0x63c96f, pts:[[-30,-9],[-25,-13],[-19,-7],[-16,3],[-19,11],[-25,13],[-29,5],[-31,-3]]},
+ {name:'Kalimantan',c:0x57bd68,pts:[[-9,-13],[3,-14],[9,-8],[7,1],[-2,4],[-10,1],[-12,-6]]},
+ {name:'Jawa',    c:0x63c96f, pts:[[-20,10],[-6,8],[7,9],[11,12],[4,15],[-13,15],[-20,13]]},
+ {name:'Sulawesi',c:0x57bd68, pts:[[13,-11],[17,-14],[19,-7],[24,-11],[26,-5],[20,0],[24,6],[18,8],[15,1],[11,-4]]},
+ {name:'Bali',    c:0x7bd67f, pts:[[12,11],[16,10],[17,13],[12,14]]},
+ {name:'Nusa Tenggara',c:0x63c96f,pts:[[19,11],[27,9],[31,12],[27,15],[20,14]]},
+ {name:'Papua',   c:0x57bd68, pts:[[31,-11],[41,-13],[43,-5],[38,3],[31,0],[30,-6]]},
+];
+ISLANDS.forEach(isl=>{
+  const shape=new THREE.Shape();
+  isl.pts.forEach((p,i)=>i?shape.lineTo(p[0],-p[1]):shape.moveTo(p[0],-p[1]));
+  const geo=new THREE.ExtrudeGeometry(shape,{depth:1,bevelEnabled:true,bevelSize:.5,bevelThickness:.4});
+  const m=new THREE.Mesh(geo,mat(isl.c));
+  m.rotation.x=-Math.PI/2;m.position.y=.1;m.receiveShadow=true;m.castShadow=true;scene.add(m);
+});
+// Pohon-pohon
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+const treeTrunk=new THREE.CylinderGeometry(.09,.12,.5,5);
+const treeTop=new THREE.ConeGeometry(.55,1.3,7);
+ISLANDS.forEach(isl=>{
+  const xs=isl.pts.map(p=>p[0]),zs=isl.pts.map(p=>p[1]);
+  for(let i=0;i<16;i++){
+    const x=Math.min(...xs)+rnd()*(Math.max(...xs)-Math.min(...xs));
+    const z=Math.min(...zs)+rnd()*(Math.max(...zs)-Math.min(...zs));
+    const t=new THREE.Group();
+    const trunk=new THREE.Mesh(treeTrunk,mat(0x8a5a33));trunk.position.y=.25;t.add(trunk);
+    const top=new THREE.Mesh(treeTop,mat(0x2e9e4f));top.position.y=1.1;top.castShadow=true;t.add(top);
+    t.position.set(x,1.1,z);scene.add(t);
   }
-  requestAnimationFrame(frame);
-})();
+});
+
+// Kota + kantor cabang
+const CITIES=[
+ {name:'Jakarta',x:-13,z:11.5},{name:'Medan',x:-26,z:-6},{name:'Surabaya',x:5,z:11.5},
+ {name:'Balikpapan',x:2,z:-5},{name:'Makassar',x:18,z:5},{name:'Denpasar',x:14.5,z:12},
+ {name:'Jayapura',x:39,z:-6},{name:'Pontianak',x:-8,z:-6},{name:'Manado',x:23,z:-8},
+ {name:'Palembang',x:-20,z:7},
+];
+function label(text,x,y,z,scale=1){
+  const c=document.createElement('canvas');c.width=256;c.height=64;
+  const g=c.getContext('2d');g.font='800 34px system-ui,sans-serif';g.textAlign='center';
+  g.lineWidth=8;g.strokeStyle='rgba(255,255,255,.9)';g.strokeText(text,128,42);
+  g.fillStyle='#14425c';g.fillText(text,128,42);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true}));
+  sp.scale.set(7*scale,1.75*scale,1);sp.position.set(x,y,z);scene.add(sp);return sp;
+}
+const branchGroups=[];
+CITIES.forEach((city,i)=>{
+  const g=new THREE.Group();g.position.set(city.x,1.1,city.z);scene.add(g);
+  // gedung-gedung kota
+  for(let b=0;b<5;b++){
+    const h=1.2+rnd()*2.4;
+    box(g,1,h,1,[0xf2e3c6,0xd9e6f2,0xf6cfc9,0xcfe8d4][b%4],
+        (rnd()-.5)*3.4,h/2,(rnd()-.5)*3.4);
+  }
+  // kantor cabang (muncul sesuai level cabang; Jakarta = HQ selalu ada)
+  const office=new THREE.Group();g.add(office);
+  const tower=box(office,1.7,3.4,1.7,0x00a651,0,1.7,0);
+  box(office,1.9,.35,1.9,0x007a3d,0,3.55,0);
+  const sign=box(office,1.2,.7,.15,0xffd94d,0,2.9,.92);
+  office.visible=i===0;
+  branchGroups.push({office,tower});
+  label(city.name,city.x,5.6,city.z,.8);
+});
+// Rute antar kota
+const routeMat=new THREE.LineDashedMaterial({color:0xe63329,dashSize:1.1,gapSize:.8,linewidth:2});
+const routePts=CITIES.slice(0,7).map(c=>new THREE.Vector3(c.x,1.6,c.z));
+const route=new THREE.Line(new THREE.BufferGeometry().setFromPoints(routePts),routeMat);
+route.computeLineDistances();scene.add(route);
+
+// Armada motor 3D
+function makeMotor(){
+  const g=new THREE.Group();
+  box(g,.55,.5,1.5,0x00a651,0,.55,0);                 // bodi
+  box(g,.5,.75,.5,0x00c853,0,1.15,-.15);              // driver jaket hijau
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.34,14,12),mat(0x00a651));
+  head.position.set(0,1.85,-.15);head.castShadow=true;g.add(head); // helm
+  box(g,.62,.62,.62,0x00a651,0,1.05,.72);             // box order belakang
+  [[-.32,.62],[.32,.62],[-.32,-.62],[.32,-.62]].forEach(p=>{
+    const w=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.16,12),mat(0x222222));
+    w.rotation.z=Math.PI/2;w.position.set(p[0],.3,p[1]);g.add(w);});
+  return g;
+}
+const motors=[];
+for(let i=0;i<14;i++){
+  const m=makeMotor();m.scale.setScalar(1.7);scene.add(m);
+  motors.push({g:m,t:rnd(),speed:.028+rnd()*.02,seg:i%6,dir:i%2?1:-1});
+}
+function syncScene(){
+  const branches=1+lvl('branch');
+  branchGroups.forEach((b,i)=>{b.office.visible=i<branches;
+    const s=1+Math.min(1.6,companyLevel()*.07);b.tower.scale.y=s;b.tower.position.y=1.7*s;});
+  const visible=Math.min(motors.length,1+Math.floor(drivers()/2)+lvl('fleet'));
+  motors.forEach((m,i)=>m.g.visible=i<visible);
+}
+syncScene();refresh();
+
+// Kamera: auto-putar + geser manual
+let angle=.35,pitch=.95,dist=64,dragging=false,lastX=0,lastY=0,idle=0;
+const cvs=renderer.domElement;
+cvs.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;cvs.setPointerCapture(e.pointerId);});
+cvs.addEventListener('pointermove',e=>{if(!dragging)return;
+  angle-=(e.clientX-lastX)*.008;pitch=Math.max(.45,Math.min(1.25,pitch+(e.clientY-lastY)*.005));
+  lastX=e.clientX;lastY=e.clientY;idle=0;});
+cvs.addEventListener('pointerup',()=>dragging=false);
+cvs.addEventListener('wheel',e=>{dist=Math.max(34,Math.min(72,dist+e.deltaY*.03));},{passive:true});
+
+function resize(){
+  const r=stage.getBoundingClientRect();
+  renderer.setSize(r.width,r.height);
+  camera.aspect=r.width/r.height;camera.updateProjectionMatrix();
+}
+addEventListener('resize',resize);resize();
+
+const clock=new THREE.Clock();
+let saveTimer=0;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.1),t=clock.elapsedTime;
+  // ekonomi
+  S.money+=incomePerSec()*dt;
+  saveTimer+=dt;if(saveTimer>2){saveTimer=0;save();refresh();}
+  el('money').textContent=fmt(S.money);
+  // motor keliling rute antar kota
+  motors.forEach(m=>{
+    if(!m.g.visible)return;
+    m.t+=dt*m.speed*(1+lvl('fleet')*.15)*m.dir;
+    if(m.t>1){m.t=1;m.dir=-1;} if(m.t<0){m.t=0;m.dir=1;}
+    const a=routePts[m.seg],b=routePts[m.seg+1];
+    const x=a.x+(b.x-a.x)*m.t,z=a.z+(b.z-a.z)*m.t;
+    m.g.position.set(x,1.35+Math.abs(Math.sin(t*9+m.seg))*0.07,z);
+    m.g.rotation.y=Math.atan2((b.x-a.x)*m.dir,(b.z-a.z)*m.dir);
+  });
+  // kamera
+  idle+=dt;if(!dragging&&idle>2.5)angle+=dt*.07;
+  camera.position.set(Math.sin(angle)*Math.cos(pitch)*dist,
+                      Math.sin(pitch)*dist,
+                      Math.cos(angle)*Math.cos(pitch)*dist);
+  camera.lookAt(4,0,0);
+  renderer.render(scene,camera);
+}
+animate();
 </script>
 </body>
 </html>
