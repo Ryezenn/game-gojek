@@ -101,11 +101,37 @@
         dan permintaan menentukan untung per trip.</p>
       <div id="routes"></div>
     </section>
+    <section class="panel" id="panel-toko">
+      <h2>Toko</h2>
+      <p class="hint">Koin emas didapat dari pencapaian dan setiap 25 trip selesai. Tukar dengan boost perusahaan.</p>
+      <div class="card"><div class="row"><div><div class="name">🪙 Koin kamu</div>
+      <div class="desc">Dipakai untuk boost di bawah ini.</div></div>
+      <div class="name" id="coins" style="font-size:22px">0</div></div></div>
+      <div id="toko"></div>
+    </section>
+    <section class="panel" id="panel-ranking">
+      <h2>Ranking Trip Penuh</h2>
+      <p class="hint">Peringkat perusahaan berdasarkan trip selesai. Kejar para rival!</p>
+      <div id="ranking"></div>
+    </section>
+    <section class="panel" id="panel-online">
+      <h2>Online</h2>
+      <p class="hint">Ruang publik para manajer dan lapak armada bekas.</p>
+      <div class="subtabs">
+        <button class="on" data-osub="publik">Ruang Publik</button>
+        <button data-osub="lapak">Lapak Bekas</button>
+      </div>
+      <div id="publik"></div>
+      <div id="lapak" style="display:none"></div>
+    </section>
     <section class="panel" id="panel-kantor">
       <h2>Kantor &amp; Peningkatan</h2>
       <p class="hint">Naikkan tier perusahaan dengan membuka kantor cabang, lalu tingkatkan
         pemasaran, pelatihan, dan efisiensi supaya seluruh armada makin cuan.</p>
       <div class="grid" id="shop"></div>
+      <h2 style="margin-top:16px">Ekspansi Wilayah</h2><div id="ekspansi"></div>
+      <h2 style="margin-top:16px">Pencapaian</h2><div id="achieve"></div>
+      <h2 style="margin-top:16px">Medsos &amp; Riwayat</h2><div id="medsos"></div><div id="history"></div>
       <button class="reset" id="reset">Ulang perusahaan dari awal</button>
     </section>
   </main>
@@ -113,9 +139,9 @@
     <button class="on" data-panel="armada"><span class="ico">🛵</span>Armada</button>
     <button data-panel="trayek"><span class="ico">🗺️</span>Trayek</button>
     <button data-panel="kantor"><span class="ico">🏢</span>Kantor</button>
-    <button data-soon="Toko"><span class="ico">🛒</span>Toko</button>
-    <button data-soon="Ranking"><span class="ico">🏆</span>Ranking</button>
-    <button data-soon="Online"><span class="ico">🌐</span>Online</button>
+    <button data-panel="toko"><span class="ico">🛒</span>Toko</button>
+    <button data-panel="ranking"><span class="ico">🏆</span>Ranking</button>
+    <button data-panel="online"><span class="ico">🌐</span>Online</button>
   </nav>
 </div>
 <div id="modal"><div id="sheet"></div></div>
@@ -151,12 +177,18 @@ const UPGRADES=[
  {id:'workshop',ico:'🔧',name:'Bengkel Sendiri', desc:'+5% rating & tips per level.', base:1200000, growth:1.45, max:10},
  {id:'app',    ico:'📱', name:'Aplikasi & Server', desc:'+15% tarif efektif per level.', base:3000000, growth:1.6, max:15},
 ];
+const ASEAN_ROUTES=[
+ {from:'Jakarta',to:'Kuala Lumpur',km:1200,fare:420000,demand:74},
+ {from:'Jakarta',to:'Singapura',km:900,fare:380000,demand:80},
+ {from:'Kuala Lumpur',to:'Bangkok',km:1200,fare:450000,demand:70},
+];
 const SAVE_KEY='ojol-empire-3d-v2';
-let S={money:5000000,vehicles:[],levels:{},trips:0,minutes:360,speed:1,last:Date.now()};
+let S={money:5000000,vehicles:[],levels:{},trips:0,minutes:360,speed:1,last:Date.now(),coins:0,claimed:{},history:[],region:0,boostUntil:0,followers:120};
 UPGRADES.forEach(u=>S.levels[u.id]=0);
 try{const raw=localStorage.getItem(SAVE_KEY);
   if(raw){const d=JSON.parse(raw);Object.assign(S,d);S.levels=Object.assign({},S.levels,d.levels);}
 }catch(e){}
+if(S.region>=1)ASEAN_ROUTES.forEach(r=>{if(!ROUTES.some(x=>x.from===r.from&&x.to===r.to))ROUTES.push(r);});
 const lvl=id=>S.levels[id]||0;
 const slots=()=>3+lvl('branch')*2;
 const tier=()=>1+lvl('branch');
@@ -169,6 +201,7 @@ const fmt=n=>{
   return 'Rp '+Math.round(n);
 };
 const full=n=>'Rp '+Math.round(n).toLocaleString('id-ID');
+function logHist(txt){S.history.unshift({t:Date.now(),txt});S.history=S.history.slice(0,12);}
 function save(){S.last=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
 let eventMult=1,eventUntil=0;
 function tripSeconds(v){
@@ -178,7 +211,7 @@ function tripSeconds(v){
 function tripProfit(v){
   const m=MODELS[v.model],r=ROUTES[v.route];
   const demand=Math.min(1.6,(r.demand/100)*(1+lvl('ads')*.12));
-  return r.fare*m.seats*m.mult*demand*(1+lvl('fuel')*.08)*(1+lvl('app')*.15)*eventMult;
+  return r.fare*m.seats*m.mult*demand*(1+lvl('fuel')*.08)*(1+lvl('app')*.15)*eventMult*(Date.now()<S.boostUntil?2:1);
 }
 const incomePerMin=()=>S.vehicles.reduce((a,v)=>a+tripProfit(v)/tripSeconds(v)*60,0);
 // Offline maks 2 jam
@@ -191,7 +224,6 @@ const el=id=>document.getElementById(id);
 let toastTimer;
 function toast(msg){const t=el('toast');t.textContent=msg;t.classList.add('show');
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2800);}
-document.querySelectorAll('nav button[data-soon]').forEach(b=>b.onclick=()=>toast('🚧 Menu '+b.dataset.soon+' segera hadir!'));
 document.querySelectorAll('nav button[data-panel]').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='panel-'+b.dataset.panel));
@@ -218,10 +250,19 @@ function renderGarasi(){
       <div><div class="name">${m.ico} ${m.name} #${i+1}</div>
       <div class="desc">${r.from} ⇄ ${r.to} · menuju ${dest} · ${v.passengers} penumpang</div>
       <div class="meta">Untung/trip ${fmt(tripProfit(v))} · ${Math.round(tripSeconds(v))} dtk</div></div>
-      <button class="buy ghost" data-route="${i}">Ganti trayek</button></div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+      <button class="buy ghost" data-route="${i}">Ganti trayek</button>
+      <button class="buy ghost" data-sell="${i}">Jual ${fmt(MODELS[v.model].price*.55-(v.loan||0))}</button></div></div>
+      ${v.loan?'<div class="meta">💳 Sisa cicilan '+fmt(v.loan)+' (terpotong otomatis dari trip)</div>':''}
       <div class="bar"><i style="width:${Math.round(v.progress*100)}%"></i></div></div>`;
   }).join('');
   box.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>chooseRoute(+b.dataset.route));
+  box.querySelectorAll('[data-sell]').forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.sell,v=S.vehicles[i];
+    const val=Math.round(MODELS[v.model].price*.55-(v.loan||0));
+    if(!confirm('Jual '+MODELS[v.model].name+' #'+(i+1)+' seharga '+fmt(val)+'?'))return;
+    S.money+=val;S.vehicles.splice(i,1);logHist('Jual armada '+fmt(val));
+    save();refreshAll();syncScene();toast('💰 Armada terjual '+fmt(val));});
 }
 function renderShowroom(){
   el('showroom').innerHTML=MODELS.map((m,i)=>`
@@ -229,9 +270,21 @@ function renderShowroom(){
       <div><div class="name">${m.ico} ${m.name}</div>
       <div class="desc">Kelas ${m.kelas} · ${m.seats} kursi · ${m.speed} km/jam · pengali tarif x${m.mult}</div>
       <div class="meta">${full(m.price)}</div></div>
+      <div style="display:flex;flex-direction:column;gap:6px">
       <button class="buy" data-buy="${i}" ${S.money<m.price||S.vehicles.length>=slots()?'disabled':''}>
-        ${S.vehicles.length>=slots()?'Slot penuh':'Beli'}</button></div></div>`).join('')
+        ${S.vehicles.length>=slots()?'Slot penuh':'Beli tunai'}</button>
+      <button class="buy ghost" data-credit="${i}" ${S.money<m.price*.3||S.vehicles.length>=slots()?'disabled':''}>
+        Kredit DP 30%</button></div></div></div>`).join('')
     +`<p class="hint">Slot armada: ${S.vehicles.length}/${slots()}. Buka Kantor Cabang di tab Kantor untuk menambah slot.</p>`;
+  el('showroom').querySelectorAll('[data-credit]').forEach(b=>b.onclick=()=>{
+    const m=MODELS[+b.dataset.credit];const dp=Math.round(m.price*.3);
+    if(S.money<dp||S.vehicles.length>=slots())return;
+    S.money-=dp;
+    S.vehicles.push({model:+b.dataset.credit,route:0,progress:0,dir:1,passengers:m.seats,loan:Math.round(m.price*.7*1.12)});
+    logHist('Kredit '+m.name+' DP '+fmt(dp));
+    save();refreshAll();syncScene();toast('💳 '+m.name+' kredit! Sisa cicilan '+fmt(S.vehicles[S.vehicles.length-1].loan));
+    chooseRoute(S.vehicles.length-1);
+  });
   el('showroom').querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{
     const m=MODELS[+b.dataset.buy];
     if(S.money<m.price||S.vehicles.length>=slots())return;
@@ -297,7 +350,7 @@ function chooseRoute(vi){
 }
 el('modal').addEventListener('click',e=>{if(e.target===el('modal'))el('modal').classList.remove('on');});
 el('reset').onclick=()=>{if(confirm('Ulang perusahaan dari awal?')){
-  S={money:5000000,vehicles:[],levels:{},trips:0,minutes:360,speed:1,last:Date.now()};
+  S={money:5000000,vehicles:[],levels:{},trips:0,minutes:360,speed:1,last:Date.now(),coins:0,claimed:{},history:[],region:0,boostUntil:0,followers:120};
   UPGRADES.forEach(u=>S.levels[u.id]=0);save();refreshAll();syncScene();
   toast('Perusahaan baru dimulai!');}};
 
@@ -312,7 +365,104 @@ function refreshHeader(){
   el('trips').textContent=S.trips.toLocaleString('id-ID');
   el('rating').textContent='★ '+(4.6+Math.min(.39,lvl('workshop')*.04)).toFixed(2).replace('.',',');
 }
-function refreshAll(){refreshHeader();renderGarasi();renderShowroom();renderRoutes();renderShop();}
+
+const ACHIEVEMENTS=[
+ {id:'trip10',name:'10 Trip Selesai',check:()=>S.trips>=10,coins:1},
+ {id:'trip100',name:'100 Trip Selesai',check:()=>S.trips>=100,coins:3},
+ {id:'fleet3',name:'Punya 3 Armada',check:()=>S.vehicles.length>=3,coins:2},
+ {id:'fleet8',name:'Punya 8 Armada',check:()=>S.vehicles.length>=8,coins:5},
+ {id:'rich',name:'Kas Rp 100 jt',check:()=>S.money>=1e8,coins:4},
+ {id:'branch2',name:'2 Kantor Cabang',check:()=>lvl('branch')>=2,coins:4},
+ {id:'asean',name:'Ekspansi ASEAN',check:()=>S.region>=1,coins:6},
+];
+function renderToko(){
+  el('coins').textContent=S.coins;
+  const items=[
+   {id:'boost',ico:'⚡',name:'Boost 2x Pendapatan',desc:'Semua trip untung 2x lipat selama 10 menit.',price:2},
+   {id:'cash',ico:'💸',name:'Suntikan Modal',desc:'Langsung dapat kas sebesar 30 menit pemasukan (min Rp 2 jt).',price:3},
+   {id:'coinpack',ico:'🎁',name:'Paket Koin Gratis',desc:'Klaim 1 koin tiap hari game berganti.',price:0},
+  ];
+  el('toko').innerHTML=items.map(it=>`<div class="card"><div class="row">
+    <div><div class="name">${it.ico} ${it.name}</div><div class="desc">${it.desc}</div>
+    <div class="meta">${it.price?it.price+' koin':'Gratis'}</div></div>
+    <button class="buy" data-toko="${it.id}" ${S.coins<it.price?'disabled':''}>Tukar</button></div></div>`).join('')
+    +(Date.now()<S.boostUntil?'<p class="hint">⚡ Boost 2x sedang aktif!</p>':'');
+  el('toko').querySelectorAll('[data-toko]').forEach(b=>b.onclick=()=>{
+    const it=items.find(x=>x.id===b.dataset.toko);
+    if(S.coins<it.price)return;S.coins-=it.price;
+    if(it.id==='boost'){S.boostUntil=Date.now()+600000;toast('⚡ Boost 2x aktif 10 menit!');}
+    if(it.id==='cash'){const g=Math.max(2000000,incomePerMin()*30);S.money+=g;logHist('Suntikan modal '+fmt(g));toast('💸 +'+fmt(g));}
+    if(it.id==='coinpack'){const day=1+Math.floor(S.minutes/1440);
+      if(S.claimed['daily'+day]){toast('Sudah diklaim hari ini');S.coins+=it.price;return;}
+      S.claimed['daily'+day]=1;S.coins+=1;toast('🪙 +1 koin');}
+    save();refreshAll();});
+}
+const RIVALS=[['PO Sinar Jaya',420],['PO Harapan Indah',310],['PO Gunung Harta',235],
+ ['PO Rosalia Indah',170],['PO Sumber Alam',115],['PO Maju Lancar',70],['PO Berkah Trans',35]];
+function renderRanking(){
+  const rows=RIVALS.map(([n,t])=>({n,t:t+Math.floor(S.minutes/60)}));
+  rows.push({n:'🏢 Ojol Empire (kamu)',t:S.trips,me:true});
+  rows.sort((a,b)=>b.t-a.t);
+  el('ranking').innerHTML=rows.map((r,i)=>`<div class="card" ${r.me?'style="border:2px solid #00a651"':''}>
+    <div class="row"><div class="name">${['🥇','🥈','🥉'][i]||(i+1)+'.'} ${r.n}</div>
+    <div class="meta">${r.t.toLocaleString('id-ID')} trip</div></div></div>`).join('');
+}
+const CHAT=[['RudiTrans','Jakarta–Bandung lagi rame banget hari ini 🔥'],
+ ['SariLogistik','Baru buka cabang di Surabaya, slot armada nambah!'],
+ ['BimoPO','Tips: trayek jauh tarifnya gede tapi lama, hitung per menitnya'],
+ ['DewiCargo','Event macet kemarin bikin pendapatan turun 35% 😭'],
+ ['AgusFleet','Bus Nusantara sekali trip untungnya ngeri'],
+ ['PutriTrans','Ada yang jual matic bekas di lapak?']];
+function renderOnline(){
+  el('publik').innerHTML=CHAT.map(([n,m])=>`<div class="card">
+    <div class="name" style="font-size:13.5px">👤 ${n}</div><div class="desc">${m}</div></div>`).join('')
+    +'<p class="hint">Ruang publik simulasi — chat pemain asli menyusul.</p>';
+  const used=[1,2,3].map(i=>({model:i,price:Math.round(MODELS[i].price*.6)}));
+  el('lapak').innerHTML=used.map((u,i)=>{const m=MODELS[u.model];return `<div class="card"><div class="row">
+    <div><div class="name">${m.ico} ${m.name} (bekas)</div>
+    <div class="desc">Kelas ${m.kelas} · ${m.seats} kursi · kondisi 82%</div>
+    <div class="meta">${full(u.price)} <s style="color:#999">${full(m.price)}</s></div></div>
+    <button class="buy" data-used="${i}" ${S.money<u.price||S.vehicles.length>=slots()?'disabled':''}>Beli</button></div></div>`;}).join('');
+  el('lapak').querySelectorAll('[data-used]').forEach(b=>b.onclick=()=>{
+    const u=used[+b.dataset.used];
+    if(S.money<u.price||S.vehicles.length>=slots())return;
+    S.money-=u.price;S.vehicles.push({model:u.model,route:0,progress:0,dir:1,passengers:MODELS[u.model].seats});
+    logHist('Beli bekas '+MODELS[u.model].name+' '+fmt(u.price));
+    save();refreshAll();syncScene();toast('🎉 Armada bekas bergabung!');chooseRoute(S.vehicles.length-1);});
+}
+document.querySelectorAll('[data-osub]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-osub]').forEach(x=>x.classList.toggle('on',x===b));
+  el('publik').style.display=b.dataset.osub==='publik'?'':'none';
+  el('lapak').style.display=b.dataset.osub==='lapak'?'':'none';});
+function renderKantorExtra(){
+  el('ekspansi').innerHTML=S.region>=1
+    ?'<div class="card"><div class="name">🌏 Wilayah ASEAN terbuka</div><div class="desc">Trayek Kuala Lumpur, Singapura, dan Bangkok sudah bisa dipilih di modal trayek.</div></div>'
+    :`<div class="card"><div class="row"><div><div class="name">🌏 Ekspansi ASEAN</div>
+      <div class="desc">Buka trayek Kuala Lumpur, Singapura, Bangkok. Syarat tier 3.</div>
+      <div class="meta">Biaya Rp 500 jt · tier kamu ${tier()}/3</div></div>
+      <button class="buy" id="expandBtn" ${S.money<5e8||tier()<3?'disabled':''}>Buka</button></div></div>`;
+  const eb=el('expandBtn');if(eb)eb.onclick=()=>{
+    if(S.money<5e8||tier()<3)return;S.money-=5e8;S.region=1;
+    ASEAN_ROUTES.forEach(r=>ROUTES.push(r));logHist('Ekspansi ASEAN');
+    save();refreshAll();toast('🌏 Wilayah ASEAN terbuka!');};
+  el('achieve').innerHTML=ACHIEVEMENTS.map(a=>{
+    const done=a.check(),claimed=S.claimed[a.id];
+    return `<div class="card"><div class="row"><div><div class="name">${claimed?'✅':done?'🏆':'🔒'} ${a.name}</div>
+      <div class="meta">Hadiah ${a.coins} koin</div></div>
+      <button class="buy" data-ach="${a.id}" ${!done||claimed?'disabled':''}>${claimed?'Diklaim':'Klaim'}</button></div></div>`;}).join('');
+  el('achieve').querySelectorAll('[data-ach]').forEach(b=>b.onclick=()=>{
+    const a=ACHIEVEMENTS.find(x=>x.id===b.dataset.ach);
+    if(!a.check()||S.claimed[a.id])return;
+    S.claimed[a.id]=1;S.coins+=a.coins;save();refreshAll();toast('🪙 +'+a.coins+' koin dari pencapaian!');});
+  el('medsos').innerHTML=`<div class="card"><div class="row">
+    <div><div class="name">📱 Followers perusahaan</div><div class="desc">Naik tiap trip dan level Pemasaran.</div></div>
+    <div class="name" style="font-size:20px">${S.followers.toLocaleString('id-ID')}</div></div></div>`;
+  el('history').innerHTML=S.history.length?S.history.map(h=>
+    `<div class="card" style="padding:9px 12px"><div class="desc">${h.txt}</div></div>`).join('')
+    :'<div class="card"><div class="desc">Belum ada riwayat transaksi.</div></div>';
+}
+
+function refreshAll(){refreshHeader();renderGarasi();renderShowroom();renderRoutes();renderShop();renderToko();renderRanking();renderOnline();renderKantorExtra();}
 
 /* ================= Peta 2D vektor ala peta web ================= */
 const stage=el('stage');
@@ -341,7 +491,7 @@ const ISLANDS2D=[
 ];
 const CITY_XY={Medan:[.10,.30],Palembang:[.16,.54],Jakarta:[.24,.66],Bandung:[.30,.69],
   Semarang:[.42,.65],Yogyakarta:[.40,.71],Surabaya:[.53,.67],Denpasar:[.64,.72],
-  Balikpapan:[.50,.34],Makassar:[.70,.52],Jayapura:[.94,.34]};
+  Balikpapan:[.50,.34],Makassar:[.70,.52],Jayapura:[.94,.34],'Kuala Lumpur':[.13,.16],Singapura:[.18,.22],Bangkok:[.06,.05]};
 const branchCities=['Jakarta','Bandung','Surabaya','Semarang','Makassar','Denpasar','Palembang','Balikpapan','Medan','Jayapura','Yogyakarta'];
 function proj(x,y){return [MW/2+(x-.5)*MW*.94*zoom+panX, MH/2+(y-.48)*MH*1.25*zoom+panY];}
 function syncScene(){/* kantor cabang digambar ulang tiap frame dari level */}
@@ -440,7 +590,11 @@ function animate(){
     v.progress+=dt/tripSeconds(v);
     if(v.progress>=1){
       v.progress=0;v.dir*=-1;S.trips++;
-      S.money+=tripProfit(v);
+      let gain=tripProfit(v);
+      if(v.loan>0){const pay=Math.min(v.loan,gain*.35);v.loan-=pay;gain-=pay;
+        if(v.loan<=0)toast('🎉 Cicilan armada lunas!');}
+      S.money+=gain;S.followers+=1+lvl('ads');
+      if(S.trips%25===0){S.coins+=1;toast('🪙 Bonus +1 koin dari '+S.trips+' trip!');}
       v.passengers=Math.max(1,Math.round(MODELS[v.model].seats*(.5+Math.random()*.5)));
       if(i===0)toast('✅ Trip selesai +'+fmt(tripProfit(v)));
     }
